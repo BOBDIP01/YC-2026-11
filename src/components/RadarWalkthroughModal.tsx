@@ -47,23 +47,23 @@ export const RadarWalkthroughModal: React.FC<RadarWalkthroughModalProps> = ({
   const steps: GuideStep[] = [
     {
       id: 1,
-      badge: 'Real-Time Radar',
+      badge: 'Proximity Radar',
       title: 'Welcome to Live P2P Radar',
-      subtitle: 'Zero-Trust, Zero-Simulator Proximity Networking',
+      subtitle: 'Proximity Networking',
       description:
-        'YouConnect establishes a secure real-time WebSocket connection to scan your active networking room. Every avatar blip on the radar represents a real attendee currently active in the same space.',
-      takeaway: 'Real connected devices only. No fake bots, no simulated crowds.',
+        'YouConnect establishes a WebSocket connection to scan your active networking room. Every avatar blip on the radar represents an attendee currently active in the same space.',
+      takeaway: '',
       icon: <Radio className="h-6 w-6 text-indigo-400" />,
       accentColor: 'indigo',
     },
     {
       id: 2,
-      badge: 'Privacy & Security',
+      badge: 'Room Controls',
       title: 'Ephemeral Rooms & Access Control',
-      subtitle: 'Host Public Gatherings or Encrypted Breakouts',
+      subtitle: 'Host Public Gatherings or Private Breakouts',
       description:
-        'Network openly in the Public Networking Room or tap "Create Room" to set up your own encrypted ephemeral space. Add an optional access password, participant capacity limit, and an auto-dissolve countdown timer (up to 10 hours).',
-      takeaway: 'Rooms auto-dissolve safely with zero leftover footprint on the server.',
+        'Network openly in the Public Networking Room or tap "Create Room" to set up your own ephemeral space. Add an optional access password, participant capacity limit, and an auto-dissolve countdown timer (up to 10 hours).',
+      takeaway: '',
       icon: <DoorOpen className="h-6 w-6 text-cyan-400" />,
       accentColor: 'cyan',
     },
@@ -74,7 +74,7 @@ export const RadarWalkthroughModal: React.FC<RadarWalkthroughModalProps> = ({
       subtitle: 'Switch Personas with One Tap',
       description:
         'You always control what you reveal. Tap the "Broadcasting Card" selector to switch between your Executive Business card, Personal Family circle, or Sports & Club personas. The radar instantly updates what peers see.',
-      takeaway: 'Share work credentials at a summit or your personal circle at casual mixers.',
+      takeaway: '',
       icon: <CreditCard className="h-6 w-6 text-violet-400" />,
       accentColor: 'violet',
     },
@@ -85,20 +85,9 @@ export const RadarWalkthroughModal: React.FC<RadarWalkthroughModalProps> = ({
       subtitle: 'Bilateral Sharing Straight to CRM & Contacts',
       description:
         'Tap any peer avatar on the radar to inspect their credential summary and send a 1-tap swap request. Both parties receive each other\'s full digital card into their local Contacts and CRM. Enable "Auto-Accept" for hands-free instant sharing.',
-      takeaway: 'Seamless bilateral swaps with instant vCard (.vcf) generation.',
+      takeaway: '',
       icon: <ArrowRightLeft className="h-6 w-6 text-emerald-400" />,
       accentColor: 'emerald',
-    },
-    {
-      id: 5,
-      badge: 'Instant Verification',
-      title: 'Try It Live with Your Phone or 2nd Tab',
-      subtitle: 'See Multi-Device Discovery in Action',
-      description:
-        'Want to experience real live discovery right now? Tap "Room QR" to scan with your smartphone camera, or copy the invite link into another browser window. Watch both devices pulse and connect on each other’s radars in real time!',
-      takeaway: 'Open a second window or phone camera to test live discovery right now.',
-      icon: <Smartphone className="h-6 w-6 text-amber-400" />,
-      accentColor: 'amber',
     },
   ];
 
@@ -148,7 +137,7 @@ export const RadarWalkthroughModal: React.FC<RadarWalkthroughModalProps> = ({
                 </span>
               </div>
               <p className="text-[11px] text-slate-400">
-                A quick walkthrough on using real proximity discovery
+                A quick walkthrough on using proximity discovery
               </p>
             </div>
           </div>
@@ -200,10 +189,10 @@ export const RadarWalkthroughModal: React.FC<RadarWalkthroughModalProps> = ({
                   <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
                   <span className="relative inline-flex rounded-full h-3 w-3 bg-emerald-500" />
                 </div>
-                <span>Live scanning active on WebSocket channel</span>
+                <span>Scanning active on WebSocket channel</span>
               </div>
               <span className="text-[10px] font-mono text-emerald-400 font-semibold px-2 py-0.5 rounded bg-emerald-950/60 border border-emerald-800">
-                100% Real Live
+                Active
               </span>
             </div>
           )}
@@ -261,35 +250,12 @@ export const RadarWalkthroughModal: React.FC<RadarWalkthroughModalProps> = ({
             </div>
           )}
 
-          {currentStep === 4 && (
-            <div className="rounded-lg bg-gradient-to-r from-cyan-950/60 to-indigo-950/60 border border-cyan-800/50 p-3 flex flex-col sm:flex-row items-center justify-between gap-2.5">
-              <div className="text-left text-xs">
-                <span className="font-bold text-white block">Ready to test now?</span>
-                <span className="text-[11px] text-cyan-300">
-                  Scan the room QR code with your mobile phone camera
-                </span>
-              </div>
-              {onOpenRoomQr && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    handleFinish();
-                    onOpenRoomQr();
-                  }}
-                  className="px-3 py-1.5 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-bold shadow transition flex items-center gap-1.5 shrink-0"
-                >
-                  <QrCode className="h-3.5 w-3.5" />
-                  <span>Show Room QR</span>
-                </button>
-              )}
+          {step.takeaway && (
+            <div className="rounded-lg bg-slate-900/60 border border-slate-800/80 p-2.5 flex items-center gap-2 text-[11px] text-slate-300">
+              <CheckCircle2 className="h-4 w-4 text-emerald-400 shrink-0" />
+              <span className="font-medium">{step.takeaway}</span>
             </div>
           )}
-
-          {/* Key Takeaway Note */}
-          <div className="rounded-lg bg-slate-900/60 border border-slate-800/80 p-2.5 flex items-center gap-2 text-[11px] text-slate-300">
-            <CheckCircle2 className="h-4 w-4 text-emerald-400 shrink-0" />
-            <span className="font-medium">{step.takeaway}</span>
-          </div>
         </div>
 
         {/* Stepper Dots & Checkbox */}

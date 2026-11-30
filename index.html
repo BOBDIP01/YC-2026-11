@@ -5,6 +5,11 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <script>
       (function () {
+        if (window.Capacitor && !window.Capacitor.triggerEvent) {
+          window.Capacitor.triggerEvent = function () {
+            return false;
+          };
+        }
         var shouldSilence = function (first) {
           return (
             first.indexOf('Created TensorFlow Lite XNNPACK delegate') !== -1 ||

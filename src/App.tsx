@@ -21,6 +21,7 @@ import {
   ensureAllCardsSecurityTraceability,
 } from './utils/cardSecurity';
 import { Navbar } from './components/Navbar';
+import { ProfileView } from './components/ProfileView';
 import { CardStudio } from './components/CardStudio';
 import { RadarView } from './components/RadarView';
 import { RubricaView } from './components/RubricaView';
@@ -46,6 +47,7 @@ import {
   isFirebaseConfigured,
 } from './services/firebase';
 import { initializeRevenueCat } from './services/revenuecat';
+import { SplashScreen } from '@capacitor/splash-screen';
 
 const LEGACY_STORAGE_KEYS = [
   'youconnect_personas',
@@ -359,6 +361,13 @@ export default function App() {
   const [betaFormError, setBetaFormError] = useState<string | null>(null);
 
   useEffect(() => {
+    if (
+      typeof window !== 'undefined' &&
+      (window as any).Capacitor?.isNativePlatform?.() &&
+      (window as any).Capacitor?.Plugins?.SplashScreen
+    ) {
+      SplashScreen.hide().catch(() => {});
+    }
     const unsubscribe = subscribeToAuthChanges((user) => {
       setAuthUser(user);
       initializeRevenueCat(user?.uid).catch(() => {});
@@ -371,7 +380,14 @@ export default function App() {
     if (typeof window !== 'undefined') {
       const params = new URLSearchParams(window.location.search);
       const tab = params.get('tab');
-      if (tab === 'radar' || tab === 'rubrica' || tab === 'crm' || tab === 'settings' || tab === 'studio') {
+      if (
+        tab === 'profile' ||
+        tab === 'radar' ||
+        tab === 'rubrica' ||
+        tab === 'crm' ||
+        tab === 'settings' ||
+        tab === 'studio'
+      ) {
         return tab;
       }
       if (tab === 'compliance' || tab === 'privacy') {
@@ -425,7 +441,7 @@ export default function App() {
           website: 'https://apexfrontier.io',
           location: 'San Francisco, CA',
           headline: 'Scaling decentralized physical infrastructure & edge AI networks',
-          avatarUrl: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=200&auto=format&fit=crop&q=80',
+          avatarUrl: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=200&fm=jpg&fit=crop&q=80',
           category: 'business',
           tag: 'Frontier Tech',
           bio: 'Partnering with frontier tech founders and enterprise research teams.',
@@ -446,15 +462,21 @@ export default function App() {
     if (saved) {
       try {
         const parsed: MasterProfile[] = JSON.parse(saved);
+        const fixAvifUrl = (u?: string) => (u ? u.replace(/auto=format/g, 'fm=jpg') : u);
         return parsed.map((p) => {
-          const uniquePics = (p.storedPictures || []).filter(
-            (pic, idx, arr) => pic?.url && arr.findIndex((x) => x?.url?.trim() === pic.url.trim()) === idx
-          );
-          const uniqueBanners = (p.storedBanners || []).filter(
-            (b, idx, arr) => b?.url && arr.findIndex((x) => x?.url?.trim() === b.url.trim()) === idx
-          );
+          const uniquePics = (p.storedPictures || [])
+            .filter(
+              (pic, idx, arr) => pic?.url && arr.findIndex((x) => x?.url?.trim() === pic.url.trim()) === idx
+            )
+            .map((pic) => ({ ...pic, url: fixAvifUrl(pic.url) || pic.url }));
+          const uniqueBanners = (p.storedBanners || [])
+            .filter(
+              (b, idx, arr) => b?.url && arr.findIndex((x) => x?.url?.trim() === b.url.trim()) === idx
+            )
+            .map((b) => ({ ...b, url: fixAvifUrl(b.url) || b.url }));
           return {
             ...p,
+            avatarUrl: fixAvifUrl(p.avatarUrl) || p.avatarUrl,
             storedPictures: uniquePics,
             storedBanners: uniqueBanners,
           };
@@ -516,6 +538,7 @@ export default function App() {
     if (saved) {
       try {
         const parsed: DigitalCard[] = JSON.parse(saved);
+        const fixAvifUrl = (u?: string) => (u ? u.replace(/auto=format/g, 'fm=jpg') : u);
         const sanitizedCards = parsed.map((c) => {
           const matchingPreset = DEFAULT_DIGITAL_CARDS.find((p) => p.id === c.id);
           const matchingPersona = PERSONA_PRESETS.find(
@@ -524,22 +547,34 @@ export default function App() {
               p.id.replace('persona-', '') === c.id.replace('card-', '') ||
               p.tag?.toLowerCase() === c.tag?.toLowerCase()
           );
+          const legacyTaglines = [
+            'Personal Mobile, Home & Family Circle',
+            'Corporate, Board & Investor Contact',
+          ];
+          const isBoilerplatePresence =
+            !c.livePresence?.statusText ||
+            c.livePresence.statusText.includes('Personal Identity · Presidio Heights') ||
+            c.livePresence.statusText.includes('Executive Identity · San Francisco HQ') ||
+            c.livePresence.statusText.includes('Club Member #4829 · Handicap 8.2') ||
+            c.livePresence.statusText.includes('Squad #10 Co-Captain · SF Premier SC') ||
+            c.livePresence.statusText.startsWith('Active Profile ·') ||
+            c.livePresence.statusText.toLowerCase().includes('verified identity');
           return {
             ...c,
-            avatarUrl: c.avatarUrl || matchingPreset?.avatarUrl || matchingPersona?.avatarUrl,
+            customTagline:
+              c.customTagline && legacyTaglines.includes(c.customTagline) ? '' : c.customTagline,
+            avatarUrl: fixAvifUrl(
+              c.avatarUrl || matchingPreset?.avatarUrl || matchingPersona?.avatarUrl
+            ),
+            coverBannerUrl: fixAvifUrl(c.coverBannerUrl),
             primaryCta: undefined,
             videoIntroUrl: c.videoIntroUrl?.includes('dQw4w9WgXcQ') ? '' : c.videoIntroUrl,
             livePresence: c.livePresence
               ? {
                   ...c.livePresence,
+                  enabled: isBoilerplatePresence ? false : c.livePresence.enabled,
                   icebreakerPrompt: undefined,
-                  statusText:
-                    c.livePresence.statusText &&
-                    !c.livePresence.statusText.toLowerCase().includes('available for direct connection') &&
-                    !c.livePresence.statusText.toLowerCase().includes('open for') &&
-                    !c.livePresence.statusText.toLowerCase().includes('verified identity')
-                      ? c.livePresence.statusText
-                      : `Active Profile · ${c.name}`,
+                  statusText: isBoilerplatePresence ? '' : c.livePresence.statusText,
                 }
               : undefined,
             storySpotlight: c.storySpotlight
@@ -581,7 +616,11 @@ export default function App() {
     const saved = localStorage.getItem('youconnect_contacts');
     if (saved) {
       try {
-        return JSON.parse(saved);
+        const parsed: CRMContact[] = JSON.parse(saved);
+        return parsed.map((c) => ({
+          ...c,
+          avatarUrl: c.avatarUrl ? c.avatarUrl.replace(/auto=format/g, 'fm=jpg') : c.avatarUrl,
+        }));
       } catch {
         return INITIAL_CRM_CONTACTS;
       }
@@ -992,6 +1031,126 @@ export default function App() {
     setContacts([]);
   };
 
+  // ---------------------------------------------------------------------------
+  // Per-user session handling (Log In / Log Out)
+  // ---------------------------------------------------------------------------
+  const DATA_OWNER_KEY = 'youconnect_data_owner_uid_v1';
+  const USER_SCOPED_STORAGE_KEYS = [
+    'youconnect_personas_v3',
+    'youconnect_cards_v4',
+    'youconnect_cards_v3',
+    'youconnect_contacts',
+    'youconnect_active_persona_id_v3',
+    'youconnect_active_card_id_v3',
+    'youconnect_registered_account_v1',
+    'youconnect_clean_reg_migrated_v3',
+    'youconnect_clean_card_migrated_v3',
+    'youconnect_subscription_v1',
+    'youconnect_subscription_v2',
+    'youconnect_radar_creator_keys',
+    'youconnect_security_settings_v1',
+    DATA_OWNER_KEY,
+  ];
+
+  const resetToBlankWorkspace = (identity?: {
+    firstName?: string;
+    lastName?: string;
+    email?: string;
+    phone?: string;
+  }) => {
+    const cleanPersona = createScratchStarterPersona(identity);
+    const cleanCard = createScratchStarterCard(identity);
+    setPersonas([cleanPersona]);
+    setActivePersonaId(cleanPersona.id);
+    setCards([cleanCard]);
+    setActiveCardId(cleanCard.id);
+    setContacts([]);
+  };
+
+  /** Restores a user's cloud snapshot. Returns true when one was found and applied. */
+  const applyCloudSnapshotForUser = async (uid: string): Promise<boolean> => {
+    try {
+      const cloudSnapshot = await fetchUserSnapshotFromFirestore(uid);
+      if (!cloudSnapshot?.personas?.length || !cloudSnapshot?.cards?.length) return false;
+      setPersonas(cloudSnapshot.personas);
+      setActivePersonaId(cloudSnapshot.personas[0].id);
+      setCards(cloudSnapshot.cards);
+      setActiveCardId(cloudSnapshot.cards[0].id);
+      setContacts(Array.isArray(cloudSnapshot.contacts) ? cloudSnapshot.contacts : []);
+      if (cloudSnapshot.subscription) {
+        const cloudSub = normalizeSubscriptionState(cloudSnapshot.subscription);
+        subscriptionRef.current = cloudSub;
+        safeSetLocalStorage('youconnect_subscription_v2', JSON.stringify(cloudSub));
+        safeSetLocalStorage('youconnect_subscription_v1', JSON.stringify(cloudSub));
+        setSubscription(cloudSub);
+      }
+      return true;
+    } catch {
+      return false;
+    }
+  };
+
+  /**
+   * Called after any successful login (Apple, Google, Email).
+   * Restores the user's cloud data; otherwise keeps local data only if it belongs to the same user,
+   * and never shows a different user's data.
+   */
+  const loadWorkspaceForSignedInUser = async (fbUser: AuthenticatedUser, fallbackIdentity: {
+    firstName: string;
+    lastName: string;
+    email: string;
+    phone: string;
+  }) => {
+    const restored = await applyCloudSnapshotForUser(fbUser.uid);
+    if (!restored) {
+      const previousOwner = localStorage.getItem(DATA_OWNER_KEY);
+      if (previousOwner !== fbUser.uid) {
+        resetToBlankWorkspace(fallbackIdentity);
+      }
+    }
+    safeSetLocalStorage(DATA_OWNER_KEY, fbUser.uid);
+  };
+
+  const [isSigningOut, setIsSigningOut] = useState(false);
+
+  const handleSignOut = async () => {
+    if (isSigningOut) return;
+    setIsSigningOut(true);
+    try {
+      // 1. Save the latest data to the user's cloud account before leaving
+      if (authUser?.uid) {
+        await syncUserSnapshotToFirestore({ personas, cards, contacts, subscription }).catch(
+          () => false
+        );
+      }
+      // 2. End the Firebase / local session
+      await signOutFirebase();
+      // 3. Remove this user's data from the device so the next user starts clean
+      try {
+        USER_SCOPED_STORAGE_KEYS.forEach((k) => localStorage.removeItem(k));
+      } catch {
+        // ignore
+      }
+      resetToBlankWorkspace();
+      const freshSub = getInitialSubscriptionState('basic');
+      subscriptionRef.current = freshSub;
+      setSubscription(freshSub);
+      // 4. Clear auth form fields and return to the Log In screen
+      setBetaForm({ firstName: '', lastName: '', personalEmail: '', personalPhone: '' });
+      setSignInEmailInput('');
+      setSignInPhoneInput('');
+      setAuthPasswordInput('');
+      setAuthConfirmPasswordInput('');
+      setBetaFormError(null);
+      setAuthSuccessMessage('You have been logged out.');
+      setActiveTab('studio');
+      setAuthTabMode('signin');
+      setIsBetaScratchOnboardingOpen(true);
+    } finally {
+      setIsSigningOut(false);
+    }
+  };
+
   // Restore System Backup
   const handleRestoreBackup = (backupData: {
     personas?: MasterProfile[];
@@ -1081,6 +1240,8 @@ export default function App() {
         subscription={subscription}
         onOpenSubscriptionModal={() => setIsSubscriptionModalOpen(true)}
         authUser={authUser}
+        onSignOut={handleSignOut}
+        isSigningOut={isSigningOut}
         onOpenAuthModal={(mode) => {
           if (mode) {
             setAuthTabMode(mode);
@@ -1105,6 +1266,18 @@ export default function App() {
 
       {/* Main View Port based on Tab */}
       <main className="pb-24 md:pb-16">
+        {activeTab === 'profile' && (
+          <ProfileView
+            profile={currentProfile}
+            activeCard={currentCard}
+            onUpdateProfile={handleUpdateProfile}
+            onUpdateCard={handleUpdateCard}
+            subscription={subscription}
+            onConsumeAiCoin={handleConsumeAiCoin}
+            onOpenSubscriptionModal={() => setIsSubscriptionModalOpen(true)}
+          />
+        )}
+
         {activeTab === 'studio' && (
           <CardStudio
             profile={currentProfile}
@@ -1189,6 +1362,9 @@ export default function App() {
             onChangeAppearanceMode={setAppearanceMode}
             isSettingsMenuOpen={isSettingsMenuOpen}
             onToggleSettingsMenu={setIsSettingsMenuOpen}
+            authUser={authUser}
+            onSignOut={handleSignOut}
+            isSigningOut={isSigningOut}
             onOpenAuthModal={() => {
               const parts = (currentProfile.name || '').trim().split(/\s+/);
               setBetaForm({
@@ -1248,8 +1424,8 @@ export default function App() {
 
       {/* Sign-In & Sign-Up (Registration) Modal integrated with Firebase Auth & Sign in with Apple (Guideline 4.8) */}
       {isBetaScratchOnboardingOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-in fade-in duration-200">
-          <div className="relative w-full max-w-lg rounded-2xl border border-indigo-500/40 bg-slate-900 p-6 shadow-2xl text-slate-100 space-y-4 max-h-[92vh] overflow-y-auto">
+        <div className="fixed inset-0 z-50 flex items-center justify-center px-4 pt-[max(3.5rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))] bg-black/80 backdrop-blur-md animate-in fade-in duration-200">
+          <div className="relative w-full max-w-lg rounded-2xl border border-indigo-500/40 bg-slate-900 p-5 sm:p-6 shadow-2xl text-slate-100 space-y-4 max-h-[82vh] overflow-y-auto">
             <div className="flex items-start justify-between gap-3 border-b border-slate-800 pb-4">
               <div>
                 <h2 className="text-lg font-bold text-white">YouConnect Account</h2>
@@ -1266,26 +1442,27 @@ export default function App() {
               </button>
             </div>
 
-            {authUser && (
+            {(authUser || currentProfile?.name) && (
               <div className="flex items-center justify-between gap-2 rounded-xl border border-emerald-500/30 bg-emerald-950/30 px-3.5 py-2.5 text-xs">
                 <div className="min-w-0">
                   <div className="font-bold text-emerald-300 truncate">
-                    Signed in as {authUser.displayName || authUser.email}
+                    {authUser
+                      ? `Signed in as ${authUser.displayName || authUser.email}`
+                      : `Active session: ${currentProfile.name}`}
                   </div>
-                  {authUser.displayName && authUser.email && (
+                  {(authUser?.email || currentProfile?.email) && (
                     <div className="text-[11px] text-slate-400 truncate">
-                      {authUser.email}
+                      {authUser?.email || currentProfile?.email}
                     </div>
                   )}
                 </div>
                 <button
                   type="button"
-                  onClick={async () => {
-                    await signOutFirebase();
-                  }}
-                  className="shrink-0 rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1 text-[11px] font-semibold text-slate-300 hover:text-white transition"
+                  disabled={isSigningOut}
+                  onClick={handleSignOut}
+                  className="shrink-0 rounded-lg border border-rose-700/60 bg-rose-950/40 px-2.5 py-1 text-[11px] font-semibold text-rose-200 hover:text-white transition disabled:opacity-50"
                 >
-                  Sign Out
+                  {isSigningOut ? 'Logging Out...' : 'Log Out'}
                 </button>
               </div>
             )}
@@ -1300,24 +1477,13 @@ export default function App() {
                   setIsAuthSubmitting(true);
                   try {
                     const fbUser = await signInWithAppleFirebase();
-                    const fName = fbUser.firstName || 'Apple';
-                    const lName = fbUser.lastName || 'User';
-                    const cleanPersona = createScratchStarterPersona({
-                      firstName: fName,
-                      lastName: lName,
+                    await loadWorkspaceForSignedInUser(fbUser, {
+                      firstName: fbUser.firstName || 'Apple',
+                      lastName: fbUser.lastName || 'User',
                       email: fbUser.email,
                       phone: fbUser.phoneNumber || '',
                     });
-                    const cleanCard = createScratchStarterCard({
-                      firstName: fName,
-                      lastName: lName,
-                      email: fbUser.email,
-                      phone: fbUser.phoneNumber || '',
-                    });
-                    setPersonas([cleanPersona]);
-                    setActivePersonaId(cleanPersona.id);
-                    setCards([cleanCard]);
-                    setActiveCardId(cleanCard.id);
+                    setAuthSuccessMessage(null);
                     setIsBetaScratchOnboardingOpen(false);
                   } catch (err: any) {
                     setBetaFormError(err?.message || 'Sign in with Apple failed.');
@@ -1339,24 +1505,13 @@ export default function App() {
                   setIsAuthSubmitting(true);
                   try {
                     const fbUser = await signInWithGoogleFirebase();
-                    const fName = fbUser.firstName || 'Google';
-                    const lName = fbUser.lastName || 'User';
-                    const cleanPersona = createScratchStarterPersona({
-                      firstName: fName,
-                      lastName: lName,
+                    await loadWorkspaceForSignedInUser(fbUser, {
+                      firstName: fbUser.firstName || 'Google',
+                      lastName: fbUser.lastName || 'User',
                       email: fbUser.email,
                       phone: fbUser.phoneNumber || '',
                     });
-                    const cleanCard = createScratchStarterCard({
-                      firstName: fName,
-                      lastName: lName,
-                      email: fbUser.email,
-                      phone: fbUser.phoneNumber || '',
-                    });
-                    setPersonas([cleanPersona]);
-                    setActivePersonaId(cleanPersona.id);
-                    setCards([cleanCard]);
-                    setActiveCardId(cleanCard.id);
+                    setAuthSuccessMessage(null);
                     setIsBetaScratchOnboardingOpen(false);
                   } catch (err: any) {
                     setBetaFormError(err?.message || 'Google Sign-In failed.');
@@ -1583,6 +1738,7 @@ export default function App() {
                         );
                         safeSetLocalStorage('youconnect_clean_reg_migrated_v3', 'true');
                         safeSetLocalStorage('youconnect_clean_card_migrated_v3', 'true');
+                        safeSetLocalStorage(DATA_OWNER_KEY, fbUser.uid);
 
                         const cleanPersona = createScratchStarterPersona({
                           firstName: fName,
@@ -1602,6 +1758,12 @@ export default function App() {
                         setCards([cleanCard]);
                         setActiveCardId(cleanCard.id);
                         setContacts([]);
+                        await syncUserSnapshotToFirestore({
+                          personas: [cleanPersona],
+                          cards: [cleanCard],
+                          contacts: [],
+                          subscription: subscriptionRef.current,
+                        }).catch(() => false);
                         setAuthPasswordInput('');
                         setAuthConfirmPasswordInput('');
 
@@ -1712,45 +1874,17 @@ export default function App() {
                           phone: signInPhoneInput.trim() || undefined,
                         });
 
-                        // Try restoring cloud snapshot from Firestore first
-                        const cloudSnapshot = await fetchUserSnapshotFromFirestore(fbUser.uid);
-                        if (cloudSnapshot?.personas?.length && cloudSnapshot?.cards?.length) {
-                          setPersonas(cloudSnapshot.personas);
-                          setActivePersonaId(cloudSnapshot.personas[0].id);
-                          setCards(cloudSnapshot.cards);
-                          setActiveCardId(cloudSnapshot.cards[0].id);
-                          if (Array.isArray(cloudSnapshot.contacts)) {
-                            setContacts(cloudSnapshot.contacts);
-                          }
-                          if (cloudSnapshot.subscription) {
-                            const localSub = normalizeSubscriptionState(subscriptionRef.current);
-                            const cloudSub = normalizeSubscriptionState(cloudSnapshot.subscription);
-                            const mergedSub = normalizeSubscriptionState({
-                              ...cloudSub,
-                              dailyCoinsUsed:
-                                cloudSub.dailyQuotaDate === localSub.dailyQuotaDate
-                                  ? Math.max(localSub.dailyCoinsUsed, cloudSub.dailyCoinsUsed)
-                                  : cloudSub.dailyCoinsUsed,
-                              weeklyRadarSessionsUsed:
-                                cloudSub.radarWeekStartDate === localSub.radarWeekStartDate
-                                  ? Math.max(
-                                      localSub.weeklyRadarSessionsUsed,
-                                      cloudSub.weeklyRadarSessionsUsed
-                                    )
-                                  : cloudSub.weeklyRadarSessionsUsed,
-                              totalCoinsConsumedLifetime: Math.max(
-                                localSub.totalCoinsConsumedLifetime || 0,
-                                cloudSub.totalCoinsConsumedLifetime || 0
-                              ),
-                            });
-                            subscriptionRef.current = mergedSub;
-                            safeSetLocalStorage(
-                              'youconnect_subscription_v1',
-                              JSON.stringify(mergedSub)
-                            );
-                            setSubscription(mergedSub);
-                          }
-                        } else {
+                        // Restore this user's cloud data first; never reuse another user's local data
+                        const restoredFromCloud = await applyCloudSnapshotForUser(fbUser.uid);
+                        const previousOwner = localStorage.getItem(DATA_OWNER_KEY);
+                        if (!restoredFromCloud && previousOwner && previousOwner !== fbUser.uid) {
+                          resetToBlankWorkspace({
+                            firstName: fbUser.firstName || '',
+                            lastName: fbUser.lastName || '',
+                            email: em,
+                            phone: fbUser.phoneNumber || '',
+                          });
+                        } else if (!restoredFromCloud) {
                           let savedAcc: any = null;
                           try {
                             const raw = localStorage.getItem('youconnect_registered_account_v1');
@@ -1799,8 +1933,10 @@ export default function App() {
                             }))
                           );
                         }
+                        safeSetLocalStorage(DATA_OWNER_KEY, fbUser.uid);
 
                         setAuthPasswordInput('');
+                        setAuthSuccessMessage(null);
                         setIsBetaScratchOnboardingOpen(false);
                       } catch (err: any) {
                         setBetaFormError(err?.message || 'Log-In failed.');

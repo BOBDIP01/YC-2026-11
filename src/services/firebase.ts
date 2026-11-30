@@ -56,7 +56,18 @@ let runtimeFirebaseConfig: FirebaseConfig = {
   appId: '',
 };
 let runtimeFirebaseConfigLoaded = false;
-let runtimeServerAuthConfigured = true;
+let runtimeServerAuthConfigured = false;
+
+function isNetworkFetchError(err: any): boolean {
+  const msg = String(err?.message || err || '').toLowerCase();
+  return (
+    msg.includes('load failed') ||
+    msg.includes('failed to fetch') ||
+    msg.includes('networkerror') ||
+    msg.includes('network request failed') ||
+    msg.includes('fetch failed')
+  );
+}
 
 async function ensureRuntimeFirebaseConfig(): Promise<FirebaseConfig> {
   if (runtimeFirebaseConfigLoaded) return runtimeFirebaseConfig;
@@ -76,10 +87,14 @@ async function ensureRuntimeFirebaseConfig(): Promise<FirebaseConfig> {
           measurementId: String(data.config.measurementId || '').trim() || undefined,
         };
       }
-      runtimeFirebaseConfigLoaded = true;
+    } else {
+      runtimeServerAuthConfigured = false;
     }
   } catch {
-    // Offline fallback
+    // Offline or native simulator without remote backend: use local vault fallback
+    runtimeServerAuthConfigured = false;
+  } finally {
+    runtimeFirebaseConfigLoaded = true;
   }
   return runtimeFirebaseConfig;
 }
@@ -92,7 +107,6 @@ export function getFirebaseConfig(): FirebaseConfig {
  * Checks whether live Firebase project credentials have been configured on the backend.
  */
 export function isFirebaseConfigured(): boolean {
-  if (!runtimeFirebaseConfigLoaded) return true;
   return runtimeServerAuthConfigured;
 }
 
@@ -394,34 +408,41 @@ export async function registerWithFirebaseEmail(params: {
 
   // 2. Server-Proxied Firebase Identity Toolkit path (keeps API key on backend)
   if (isFirebaseConfigured()) {
-    const res = await apiFetch('/api/auth/signup', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        email: cleanEmail,
-        password: rawPassword,
+    try {
+      const res = await apiFetch('/api/auth/signup', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          email: cleanEmail,
+          password: rawPassword,
+          displayName: fullName,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(formatFirebaseAuthError(data?.error?.message || data?.error || 'Registration failed'));
+      }
+      const user: AuthenticatedUser = {
+        uid: data.localId,
+        email: data.email || cleanEmail,
         displayName: fullName,
-      }),
-    });
-    const data = await res.json();
-    if (!res.ok) {
-      throw new Error(formatFirebaseAuthError(data?.error?.message || data?.error || 'Registration failed'));
+        firstName,
+        lastName,
+        phoneNumber: params.phone?.trim(),
+        providerId: 'password',
+        emailVerified: false,
+        idToken: data.idToken,
+        createdAt: new Date().toISOString(),
+      };
+      savePersistedAuthUser(user);
+      notifyAuthListeners(user);
+      return user;
+    } catch (err: any) {
+      if (!isNetworkFetchError(err)) {
+        throw err;
+      }
+      runtimeServerAuthConfigured = false;
     }
-    const user: AuthenticatedUser = {
-      uid: data.localId,
-      email: data.email || cleanEmail,
-      displayName: fullName,
-      firstName,
-      lastName,
-      phoneNumber: params.phone?.trim(),
-      providerId: 'password',
-      emailVerified: false,
-      idToken: data.idToken,
-      createdAt: new Date().toISOString(),
-    };
-    savePersistedAuthUser(user);
-    notifyAuthListeners(user);
-    return user;
   }
 
   // 3. Local Pre-Configuration Sandbox Vault (Deterministic UID + SHA-256 Password Verification)
@@ -514,35 +535,42 @@ export async function signInWithFirebaseEmail(params: {
 
   // 2. Server-Proxied Firebase Identity Toolkit path (keeps API key on backend)
   if (isFirebaseConfigured()) {
-    const res = await apiFetch('/api/auth/signin', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        email: cleanEmail,
-        password: rawPassword,
-      }),
-    });
-    const data = await res.json();
-    if (!res.ok) {
-      throw new Error(formatFirebaseAuthError(data?.error?.message || data?.error || 'Invalid email or password'));
+    try {
+      const res = await apiFetch('/api/auth/signin', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          email: cleanEmail,
+          password: rawPassword,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(formatFirebaseAuthError(data?.error?.message || data?.error || 'Invalid email or password'));
+      }
+      const displayName = data.displayName || cleanEmail.split('@')[0];
+      const parts = displayName.trim().split(/\s+/);
+      const user: AuthenticatedUser = {
+        uid: data.localId,
+        email: data.email || cleanEmail,
+        displayName,
+        firstName: parts[0] || undefined,
+        lastName: parts.slice(1).join(' ') || undefined,
+        phoneNumber: params.phone?.trim(),
+        providerId: 'password',
+        emailVerified: Boolean(data.registered),
+        idToken: data.idToken,
+        createdAt: new Date().toISOString(),
+      };
+      savePersistedAuthUser(user);
+      notifyAuthListeners(user);
+      return user;
+    } catch (err: any) {
+      if (!isNetworkFetchError(err)) {
+        throw err;
+      }
+      runtimeServerAuthConfigured = false;
     }
-    const displayName = data.displayName || cleanEmail.split('@')[0];
-    const parts = displayName.trim().split(/\s+/);
-    const user: AuthenticatedUser = {
-      uid: data.localId,
-      email: data.email || cleanEmail,
-      displayName,
-      firstName: parts[0] || undefined,
-      lastName: parts.slice(1).join(' ') || undefined,
-      phoneNumber: params.phone?.trim(),
-      providerId: 'password',
-      emailVerified: Boolean(data.registered),
-      idToken: data.idToken,
-      createdAt: new Date().toISOString(),
-    };
-    savePersistedAuthUser(user);
-    notifyAuthListeners(user);
-    return user;
   }
 
   // 3. Local Pre-Configuration Sandbox Vault Verification
@@ -603,21 +631,28 @@ export async function sendFirebasePasswordReset(email: string): Promise<{ sent: 
   }
 
   if (isFirebaseConfigured()) {
-    const res = await apiFetch('/api/auth/reset-password', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        email: cleanEmail,
-      }),
-    });
-    const data = await res.json();
-    if (!res.ok) {
-      throw new Error(formatFirebaseAuthError(data?.error?.message || data?.error || 'Failed to send password reset email'));
+    try {
+      const res = await apiFetch('/api/auth/reset-password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          email: cleanEmail,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(formatFirebaseAuthError(data?.error?.message || data?.error || 'Failed to send password reset email'));
+      }
+      return {
+        sent: true,
+        message: `Password reset instructions have been sent to ${cleanEmail}.`,
+      };
+    } catch (err: any) {
+      if (!isNetworkFetchError(err)) {
+        throw err;
+      }
+      runtimeServerAuthConfigured = false;
     }
-    return {
-      sent: true,
-      message: `Password reset instructions have been sent to ${cleanEmail}.`,
-    };
   }
 
   return {
@@ -767,6 +802,14 @@ export async function syncUserSnapshotToFirestore(snapshot: {
     updatedAt: new Date().toISOString(),
   };
 
+  if (typeof window !== 'undefined') {
+    try {
+      localStorage.setItem(`youconnect_user_snapshot_v1_${user.uid}`, JSON.stringify(payload));
+    } catch {
+      // ignore storage quota errors
+    }
+  }
+
   if (sdkDb) {
     try {
       const firestoreMod = await loadDynamicModule('firebase/firestore');
@@ -786,7 +829,16 @@ export async function syncUserSnapshotToFirestore(snapshot: {
               slug,
               cardId: card.id,
               ownerUid: user.uid,
-              card,
+              card: {
+                ...card,
+                cardSecurityNumber: card.cardSecurityNumber || `YC-FB-${card.id.slice(-8).toUpperCase()}`,
+                securityTraceability: card.securityTraceability || {
+                  cardNumber: card.cardSecurityNumber || `YC-FB-${card.id.slice(-8).toUpperCase()}`,
+                  registeredOwnerId: user.uid,
+                  registeredOwnerEmailMasked: user.email,
+                  issuedAt: new Date().toISOString(),
+                },
+              },
               profile: sanitizedProfile,
               publishedAt: new Date().toISOString(),
             },
@@ -846,6 +898,17 @@ export async function fetchUserSnapshotFromFirestore(uid?: string): Promise<Clou
     }
   } catch {
     // ignore offline fallback
+  }
+
+  if (typeof window !== 'undefined') {
+    try {
+      const localRaw = localStorage.getItem(`youconnect_user_snapshot_v1_${targetUid}`);
+      if (localRaw) {
+        return JSON.parse(localRaw) as CloudUserSnapshot;
+      }
+    } catch {
+      // ignore
+    }
   }
 
   return null;

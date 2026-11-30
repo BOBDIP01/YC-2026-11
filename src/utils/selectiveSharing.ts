@@ -544,7 +544,7 @@ export function syncIncomingSelectiveContact(
       tags: contactData.tags || ['Selective Share'],
       avatarUrl:
         contactData.avatarUrl ||
-        'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=200&auto=format&fit=crop&q=80',
+        'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=200&fm=jpg&fit=crop&q=80',
       rubricaFields: contactData.rubricaFields,
       socials: contactData.socials,
       createdAt: new Date().toISOString(),

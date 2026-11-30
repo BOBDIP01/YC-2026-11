@@ -1,19 +1,5 @@
 import React from 'react';
-import {
-  Linkedin,
-  Twitter,
-  Github,
-  Calendar,
-  MessageSquare,
-  Instagram,
-  Youtube,
-  Facebook,
-  Twitch,
-  Music,
-  Send,
-  Globe,
-  Radio,
-} from 'lucide-react';
+import { Calendar } from 'lucide-react';
 import { DigitalCard, MasterProfile, SocialAccountEntry, SocialLinks } from '../types';
 
 export const TOP_5_SOCIAL_PLATFORM_IDS: (keyof SocialLinks)[] = [
@@ -47,7 +33,11 @@ export const MAJOR_SOCIAL_PLATFORMS: SocialPlatformConfig[] = [
     darkColor: '#38BDF8',
     placeholder: 'https://linkedin.com/in/username or username',
     urlPrefix: 'https://linkedin.com/in/',
-    renderIcon: ({ className, style }) => <Linkedin className={className || 'h-4 w-4'} style={style} />,
+    renderIcon: ({ className, style }) => (
+      <svg className={className || 'h-4 w-4'} viewBox="0 0 24 24" fill="currentColor" style={style}>
+        <path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433a2.062 2.062 0 01-2.063-2.065 2.064 2.064 0 112.063 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z" />
+      </svg>
+    ),
   },
   {
     id: 'twitter',
@@ -58,7 +48,11 @@ export const MAJOR_SOCIAL_PLATFORMS: SocialPlatformConfig[] = [
     darkColor: '#38BDF8',
     placeholder: '@username or https://x.com/username',
     urlPrefix: 'https://x.com/',
-    renderIcon: ({ className, style }) => <Twitter className={className || 'h-4 w-4'} style={style} />,
+    renderIcon: ({ className, style }) => (
+      <svg className={className || 'h-4 w-4'} viewBox="0 0 24 24" fill="currentColor" style={style}>
+        <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" />
+      </svg>
+    ),
   },
   {
     id: 'calendly',
@@ -79,7 +73,11 @@ export const MAJOR_SOCIAL_PLATFORMS: SocialPlatformConfig[] = [
     darkColor: '#F8FAFC',
     placeholder: 'https://github.com/username or username',
     urlPrefix: 'https://github.com/',
-    renderIcon: ({ className, style }) => <Github className={className || 'h-4 w-4'} style={style} />,
+    renderIcon: ({ className, style }) => (
+      <svg className={className || 'h-4 w-4'} viewBox="0 0 24 24" fill="currentColor" style={style}>
+        <path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12" />
+      </svg>
+    ),
   },
   {
     id: 'substack',
@@ -145,34 +143,46 @@ export const MAJOR_SOCIAL_PLATFORMS: SocialPlatformConfig[] = [
     id: 'whatsapp',
     name: 'WhatsApp',
     category: 'personal',
-    color: '#16A34A',
+    color: '#25D366',
     lightColor: '#15803D',
     darkColor: '#25D366',
     placeholder: '+1 (415) 555-0199 or phone number',
     urlPrefix: 'https://wa.me/',
-    renderIcon: ({ className, style }) => <MessageSquare className={className || 'h-4 w-4'} style={style} />,
+    renderIcon: ({ className, style }) => (
+      <svg className={className || 'h-4 w-4'} viewBox="0 0 24 24" fill="currentColor" style={style}>
+        <path d="M12.031 0C5.385 0 0 5.388 0 12.035c0 2.123.553 4.195 1.604 6.02L0 24l6.103-1.601a11.983 11.983 0 005.928 1.584h.005c6.645 0 12.031-5.388 12.031-12.035C24.067 5.388 18.678 0 12.031 0zm6.544 17.108c-.277.781-1.613 1.493-2.256 1.59-.582.088-1.318.125-2.128-.132-.491-.156-1.121-.365-1.926-.713-3.39-1.464-5.603-4.881-5.772-5.107-.169-.225-1.378-1.832-1.378-3.495 0-1.662.871-2.479 1.181-2.817.309-.338.675-.422.9-.422.225 0 .45.002.647.012.208.01.486-.079.76.581.277.669.948 2.31.103 2.479.084.169.14.366.028.591-.112.225-.169.366-.338.563-.169.197-.355.44-.506.591-.169.169-.345.352-.148.69.197.338.876 1.446 1.881 2.342 1.292 1.152 2.382 1.509 2.72 1.678.338.169.535.141.732-.085.197-.225.844-.986 1.069-1.324.225-.338.45-.282.76-.169.309.113 1.969.929 2.307 1.098.338.169.563.254.647.394.085.141.085.817-.192 1.598z" />
+      </svg>
+    ),
   },
   {
     id: 'telegram',
     name: 'Telegram',
     category: 'personal',
-    color: '#0284C7',
+    color: '#229ED9',
     lightColor: '#0369A1',
     darkColor: '#38BDF8',
     placeholder: '@username or https://t.me/username',
     urlPrefix: 'https://t.me/',
-    renderIcon: ({ className, style }) => <Radio className={className || 'h-4 w-4'} style={style} />,
+    renderIcon: ({ className, style }) => (
+      <svg className={className || 'h-4 w-4'} viewBox="0 0 24 24" fill="currentColor" style={style}>
+        <path d="M11.944 0A12 12 0 0 0 0 12a12 12 0 0 0 12 12 12 12 0 0 0 12-12A12 12 0 0 0 12 0a12 12 0 0 0-.056 0zm4.962 7.224c.1-.002.321.023.465.14a.506.506 0 0 1 .171.325c.016.093.036.306.02.472-.18 1.898-.962 6.502-1.36 8.627-.168.9-.499 1.201-.82 1.23-.696.065-1.225-.46-1.9-.902-1.056-.693-1.653-1.124-2.678-1.8-1.185-.78-.417-1.21.258-1.91.177-.184 3.247-2.977 3.307-3.23.007-.032.014-.15-.056-.212s-.174-.041-.249-.024c-.106.024-1.793 1.14-5.061 3.345-.48.33-.913.49-1.302.48-.428-.008-1.252-.241-1.865-.44-.752-.245-1.349-.374-1.297-.789.027-.216.325-.437.893-.663 3.498-1.524 5.83-2.529 6.998-3.014 3.332-1.386 4.025-1.627 4.476-1.635z" />
+      </svg>
+    ),
   },
   {
     id: 'signal',
     name: 'Signal',
     category: 'personal',
-    color: '#2563EB',
+    color: '#3A76F0',
     lightColor: '#1D4ED8',
     darkColor: '#60A5FA',
     placeholder: '+1 (415) 555-0199 or signal.me/#p/...',
     urlPrefix: 'https://signal.me/#p/',
-    renderIcon: ({ className, style }) => <Send className={className || 'h-4 w-4'} style={style} />,
+    renderIcon: ({ className, style }) => (
+      <svg className={className || 'h-4 w-4'} viewBox="0 0 24 24" fill="currentColor" style={style}>
+        <path d="M12 2.25c-5.385 0-9.75 4.365-9.75 9.75 0 1.79.484 3.469 1.328 4.912L2.25 21.75l4.838-1.328A9.708 9.708 0 0012 21.75c5.385 0 9.75-4.365 9.75-9.75S17.385 2.25 12 2.25zm0 1.8c4.39 0 7.95 3.56 7.95 7.95S16.39 19.95 12 19.95a7.91 7.91 0 01-4.142-1.164l-.35-.214-2.852.783.783-2.852-.214-.35A7.91 7.91 0 014.05 12c0-4.39 3.56-7.95 7.95-7.95z" />
+      </svg>
+    ),
   },
   {
     id: 'instagram',
@@ -183,7 +193,11 @@ export const MAJOR_SOCIAL_PLATFORMS: SocialPlatformConfig[] = [
     darkColor: '#F43F5E',
     placeholder: '@username or https://instagram.com/username',
     urlPrefix: 'https://instagram.com/',
-    renderIcon: ({ className, style }) => <Instagram className={className || 'h-4 w-4'} style={style} />,
+    renderIcon: ({ className, style }) => (
+      <svg className={className || 'h-4 w-4'} viewBox="0 0 24 24" fill="currentColor" style={style}>
+        <path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zM12 0C8.741 0 8.333.014 7.053.072 2.695.272.273 2.69.073 7.052.014 8.333 0 8.741 0 12c0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98C8.333 23.986 8.741 24 12 24c3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98C15.668.014 15.259 0 12 0zm0 5.838a6.162 6.162 0 100 12.324 6.162 6.162 0 000-12.324zM12 16a4 4 0 110-8 4 4 0 010 8zm6.406-11.845a1.44 1.44 0 100 2.881 1.44 1.44 0 000-2.881z" />
+      </svg>
+    ),
   },
   {
     id: 'facebook',
@@ -194,7 +208,11 @@ export const MAJOR_SOCIAL_PLATFORMS: SocialPlatformConfig[] = [
     darkColor: '#60A5FA',
     placeholder: 'https://facebook.com/username or profile ID',
     urlPrefix: 'https://facebook.com/',
-    renderIcon: ({ className, style }) => <Facebook className={className || 'h-4 w-4'} style={style} />,
+    renderIcon: ({ className, style }) => (
+      <svg className={className || 'h-4 w-4'} viewBox="0 0 24 24" fill="currentColor" style={style}>
+        <path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z" />
+      </svg>
+    ),
   },
   {
     id: 'snapchat',
@@ -236,7 +254,11 @@ export const MAJOR_SOCIAL_PLATFORMS: SocialPlatformConfig[] = [
     darkColor: '#F87171',
     placeholder: 'https://youtube.com/@channel or @channel',
     urlPrefix: 'https://youtube.com/@',
-    renderIcon: ({ className, style }) => <Youtube className={className || 'h-4 w-4'} style={style} />,
+    renderIcon: ({ className, style }) => (
+      <svg className={className || 'h-4 w-4'} viewBox="0 0 24 24" fill="currentColor" style={style}>
+        <path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z" />
+      </svg>
+    ),
   },
   {
     id: 'tiktok',
@@ -306,17 +328,25 @@ export const MAJOR_SOCIAL_PLATFORMS: SocialPlatformConfig[] = [
     darkColor: '#A78BFA',
     placeholder: 'https://twitch.tv/username or username',
     urlPrefix: 'https://twitch.tv/',
-    renderIcon: ({ className, style }) => <Twitch className={className || 'h-4 w-4'} style={style} />,
+    renderIcon: ({ className, style }) => (
+      <svg className={className || 'h-4 w-4'} viewBox="0 0 24 24" fill="currentColor" style={style}>
+        <path d="M11.571 4.714h1.715v5.143H11.57zm4.715 0H18v5.143h-1.714zM6 0L1.714 4.286v15.428h5.143V24l4.286-4.286h3.428L22.286 12V0zm14.571 11.143l-3.428 3.428h-3.429l-3 3v-3H6.857V1.714h13.714Z" />
+      </svg>
+    ),
   },
   {
     id: 'spotify',
     name: 'Spotify / Podcast',
     category: 'creator_community',
-    color: '#16A34A',
+    color: '#1DB954',
     lightColor: '#15803D',
     darkColor: '#22C55E',
     placeholder: 'https://open.spotify.com/artist/... or /show/...',
-    renderIcon: ({ className, style }) => <Music className={className || 'h-4 w-4'} style={style} />,
+    renderIcon: ({ className, style }) => (
+      <svg className={className || 'h-4 w-4'} viewBox="0 0 24 24" fill="currentColor" style={style}>
+        <path d="M12 0C5.4 0 0 5.4 0 12s5.4 12 12 12 12-5.4 12-12S18.66 0 12 0zm5.521 17.34c-.24.359-.66.48-1.021.24-2.82-1.74-6.36-2.101-10.561-1.141-.418.122-.779-.179-.899-.539-.12-.421.18-.78.54-.9 4.56-1.021 8.52-.6 11.64 1.32.42.18.479.659.301 1.02zm1.44-3.3c-.301.42-.841.6-1.262.3-3.239-1.98-8.159-2.58-11.939-1.38-.479.12-1.02-.12-1.14-.6-.12-.48.12-1.021.6-1.141C9.6 9.9 15 10.561 18.72 12.84c.361.181.54.78.241 1.2zm.12-3.36C15.24 8.4 8.82 8.16 5.16 9.301c-.6.179-1.2-.181-1.38-.721-.18-.601.18-1.2.72-1.381 4.26-1.26 11.28-1.02 15.721 1.621.539.3.719 1.02.419 1.56-.299.421-1.02.599-1.559.3z" />
+      </svg>
+    ),
   },
   {
     id: 'pinterest',
@@ -485,4 +515,3 @@ export function syncSocialAccountsToLegacyLinks(
   }
   return nextSocials;
 }
-

@@ -234,6 +234,7 @@ export interface CardVisibleFields {
   passions?: boolean;
   education?: boolean;
   portfolioSection?: boolean;
+  profileImage?: boolean;
   // Granular Major Social Media Toggles
   linkedin?: boolean;
   twitter?: boolean;
@@ -301,7 +302,22 @@ export interface MasterProfile {
   kycVerification?: {
     isCompleted?: boolean;
     traceabilityId?: string;
+    traceabilityHash?: string;
     verifiedAt?: string;
+    firstName?: string;
+    lastName?: string;
+    email?: string;
+    kycLevel?: string;
+    documentType?: string;
+    issuingCountry?: string;
+    documentNumberMasked?: string;
+    expirationDate?: string;
+    documentConfidenceScore?: number;
+    biometricMatchScore?: number;
+    livenessVerified?: boolean;
+    comparisonSummary?: string;
+    documentThumbUrl?: string;
+    selfieThumbUrl?: string;
   };
 
   // Separated Personal vs. Work & Standard Rubrica
@@ -355,8 +371,9 @@ export interface StoryDeckSpotlight {
   imageUrl?: string;
 }
 
-export type CardLogoPosition = 'top_right' | 'identity_row' | 'top_left';
+export type CardLogoPosition = 'top_right' | 'top_center' | 'top_left' | 'identity_row' | 'bottom_right';
 export type CardLogoSize = 'compact' | 'standard' | 'prominent';
+export type CardTemplateStyle = 'quiet_luxury' | 'obsidian_glass' | 'executive_bento';
 
 export interface CardSecurityTraceability {
   cardNumber: string;            // Unique encrypted card identifier, e.g. "YC-7E92-3B41-8F05-9D2A"
@@ -389,6 +406,7 @@ export interface DigitalCard {
   visibleFields: CardVisibleFields;
   sharedRubricaFieldIds?: string[];
   // Enhanced Aesthetic & Material Finish Customization
+  cardTemplate?: CardTemplateStyle;
   materialFinish?: CardMaterial;
   fontPairing?: CardFontPairing;
   contentLayout?: CardContentLayout;
@@ -638,7 +656,7 @@ export interface PeerNode {
   isDemo?: boolean;
 }
 
-export type AppNavTab = 'studio' | 'radar' | 'rubrica' | 'crm' | 'settings';
+export type AppNavTab = 'profile' | 'studio' | 'radar' | 'rubrica' | 'crm' | 'settings';
 
 export type AppearanceMode = 'day' | 'night' | 'auto';
 
@@ -709,6 +727,8 @@ export interface RadarPreferencesConfig {
 export interface SecuritySettingsConfig {
   biometricLockEnabled: boolean;
   twoFactorEnabled: boolean;
+  twoFactorSecret?: string;
+  twoFactorVerifiedAt?: string;
   sessionTimeoutMinutes: number;
   lastSecurityAudit: string;
 }

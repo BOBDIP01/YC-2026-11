@@ -1127,17 +1127,17 @@ app.post('/api/ai/banner', async (req, res) => {
 
     // High-resolution fallback curated banners based on custom prompt keywords or style
     const fallbackBanners: Record<string, string> = {
-      dolomites_peaks: 'https://images.unsplash.com/photo-1506744038136-46273834b3fb?w=1600&auto=format&fit=crop&q=85',
-      amalfi_coast: 'https://images.unsplash.com/photo-1533105079780-92b9be482077?w=1600&auto=format&fit=crop&q=85',
-      desert_canyon: 'https://images.unsplash.com/photo-1509316975850-ff9c5deb0cd9?w=1600&auto=format&fit=crop&q=85',
-      emerald_fairway: 'https://images.unsplash.com/photo-1587174486073-ae5e5cff23aa?w=1600&auto=format&fit=crop&q=85',
-      kyoto_bamboo: 'https://images.unsplash.com/photo-1493976040374-85c8e12f0c0e?w=1600&auto=format&fit=crop&q=85',
-      executive_gold: 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=1600&auto=format&fit=crop&q=80',
-      minimalist_arch: 'https://images.unsplash.com/photo-1600585154340-be6161a56a0c?w=1600&auto=format&fit=crop&q=80',
-      cyber_mesh: 'https://images.unsplash.com/photo-1550751827-4bd374c3f58b?w=1600&auto=format&fit=crop&q=80',
-      emerald_marble: 'https://images.unsplash.com/photo-1579783900882-c0d3dad7b119?w=1600&auto=format&fit=crop&q=80',
-      skyline: 'https://images.unsplash.com/photo-1514565131-fce0801e5785?w=1600&auto=format&fit=crop&q=80',
-      fluid_silk: 'https://images.unsplash.com/photo-1618005198919-d3d4b5a92ead?w=1600&auto=format&fit=crop&q=80',
+      dolomites_peaks: 'https://images.unsplash.com/photo-1506744038136-46273834b3fb?w=1600&fm=jpg&fit=crop&q=85',
+      amalfi_coast: 'https://images.unsplash.com/photo-1533105079780-92b9be482077?w=1600&fm=jpg&fit=crop&q=85',
+      desert_canyon: 'https://images.unsplash.com/photo-1509316975850-ff9c5deb0cd9?w=1600&fm=jpg&fit=crop&q=85',
+      emerald_fairway: 'https://images.unsplash.com/photo-1587174486073-ae5e5cff23aa?w=1600&fm=jpg&fit=crop&q=85',
+      kyoto_bamboo: 'https://images.unsplash.com/photo-1493976040374-85c8e12f0c0e?w=1600&fm=jpg&fit=crop&q=85',
+      executive_gold: 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=1600&fm=jpg&fit=crop&q=80',
+      minimalist_arch: 'https://images.unsplash.com/photo-1600585154340-be6161a56a0c?w=1600&fm=jpg&fit=crop&q=80',
+      cyber_mesh: 'https://images.unsplash.com/photo-1550751827-4bd374c3f58b?w=1600&fm=jpg&fit=crop&q=80',
+      emerald_marble: 'https://images.unsplash.com/photo-1579783900882-c0d3dad7b119?w=1600&fm=jpg&fit=crop&q=80',
+      skyline: 'https://images.unsplash.com/photo-1514565131-fce0801e5785?w=1600&fm=jpg&fit=crop&q=80',
+      fluid_silk: 'https://images.unsplash.com/photo-1618005198919-d3d4b5a92ead?w=1600&fm=jpg&fit=crop&q=80',
     };
 
     let fallbackUrl = fallbackBanners[style] || fallbackBanners.dolomites_peaks;
@@ -2905,6 +2905,329 @@ app.get('/api/p2p-radar/status', (_req, res) => {
   });
 });
 
+// ============================================================================
+// APPLE WALLET (.pkpass) & GOOGLE WALLET PASS PROVISIONING ENDPOINTS
+// ============================================================================
+
+// Minimal CRC32 + Uncompressed ZIP archive builder for Apple Wallet .pkpass bundles
+const CRC32_TABLE = (() => {
+  const table = new Uint32Array(256);
+  for (let i = 0; i < 256; i++) {
+    let c = i;
+    for (let k = 0; k < 8; k++) {
+      c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+    }
+    table[i] = c >>> 0;
+  }
+  return table;
+})();
+
+function crc32Buffer(buf: Buffer): number {
+  let crc = 0xffffffff;
+  for (let i = 0; i < buf.length; i++) {
+    crc = CRC32_TABLE[(crc ^ buf[i]) & 0xff] ^ (crc >>> 8);
+  }
+  return (crc ^ 0xffffffff) >>> 0;
+}
+
+function buildZipArchive(files: Array<{ name: string; data: Buffer }>): Buffer {
+  const localParts: Buffer[] = [];
+  const centralParts: Buffer[] = [];
+  let offset = 0;
+
+  for (const file of files) {
+    const nameBuf = Buffer.from(file.name, 'utf8');
+    const dataBuf = file.data;
+    const crc = crc32Buffer(dataBuf);
+    const size = dataBuf.length;
+
+    const localHeader = Buffer.alloc(30);
+    localHeader.writeUInt32LE(0x04034b50, 0); // signature
+    localHeader.writeUInt16LE(20, 4); // version needed
+    localHeader.writeUInt16LE(0, 6); // flags
+    localHeader.writeUInt16LE(0, 8); // compression (0 = store)
+    localHeader.writeUInt16LE(0, 10); // mod time
+    localHeader.writeUInt16LE(0, 12); // mod date
+    localHeader.writeUInt32LE(crc, 14); // crc32
+    localHeader.writeUInt32LE(size, 18); // compressed size
+    localHeader.writeUInt32LE(size, 22); // uncompressed size
+    localHeader.writeUInt16LE(nameBuf.length, 26); // filename length
+    localHeader.writeUInt16LE(0, 28); // extra field length
+
+    localParts.push(localHeader, nameBuf, dataBuf);
+
+    const centralHeader = Buffer.alloc(46);
+    centralHeader.writeUInt32LE(0x02014b50, 0); // signature
+    centralHeader.writeUInt16LE(20, 4); // version made by
+    centralHeader.writeUInt16LE(20, 6); // version needed
+    centralHeader.writeUInt16LE(0, 8); // flags
+    centralHeader.writeUInt16LE(0, 10); // compression
+    centralHeader.writeUInt16LE(0, 12); // mod time
+    centralHeader.writeUInt16LE(0, 14); // mod date
+    centralHeader.writeUInt32LE(crc, 16); // crc32
+    centralHeader.writeUInt32LE(size, 20); // compressed size
+    centralHeader.writeUInt32LE(size, 24); // uncompressed size
+    centralHeader.writeUInt16LE(nameBuf.length, 28); // filename length
+    centralHeader.writeUInt16LE(0, 30); // extra length
+    centralHeader.writeUInt16LE(0, 32); // comment length
+    centralHeader.writeUInt16LE(0, 34); // disk number
+    centralHeader.writeUInt16LE(0, 36); // internal attrs
+    centralHeader.writeUInt32LE(0, 38); // external attrs
+    centralHeader.writeUInt32LE(offset, 42); // relative offset
+
+    centralParts.push(centralHeader, nameBuf);
+    offset += 30 + nameBuf.length + size;
+  }
+
+  const centralDirBuf = Buffer.concat(centralParts);
+  const eocd = Buffer.alloc(22);
+  eocd.writeUInt32LE(0x06054b50, 0);
+  eocd.writeUInt16LE(0, 4);
+  eocd.writeUInt16LE(0, 6);
+  eocd.writeUInt16LE(files.length, 8);
+  eocd.writeUInt16LE(files.length, 10);
+  eocd.writeUInt32LE(centralDirBuf.length, 12);
+  eocd.writeUInt32LE(offset, 16);
+  eocd.writeUInt16LE(0, 20);
+
+  return Buffer.concat([...localParts, centralDirBuf, eocd]);
+}
+
+// 1x1 Valid PNG for required icon.png / logo.png inside .pkpass bundle
+const MINIMAL_PASS_ICON_PNG = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+  'base64'
+);
+
+app.post('/api/wallet/apple-pass', async (req, res) => {
+  try {
+    const { profile = {}, card = {}, publicUrl = 'https://youconnect.app' } = req.body || {};
+    const passTypeIdentifier = process.env.APPLE_PASS_TYPE_IDENTIFIER || 'pass.com.youconnect.app';
+    const teamIdentifier = process.env.APPLE_TEAM_IDENTIFIER || 'YC2026TEAM';
+    const serialNumber = `YC-${card.id || 'card'}-${Date.now()}`;
+
+    const fullName = String(profile.name || 'YouConnect Member').slice(0, 60);
+    const role = String(profile.workData?.role || profile.role || 'Executive').slice(0, 60);
+    const company = String(profile.workData?.company || profile.company || 'YouConnect').slice(0, 60);
+    const email = String(profile.workData?.email || profile.email || profile.personalData?.email || '').slice(0, 80);
+    const phone = String(profile.workData?.phone || profile.phone || profile.personalData?.phone || '').slice(0, 40);
+
+    const passJsonObj = {
+      formatVersion: 1,
+      passTypeIdentifier,
+      serialNumber,
+      teamIdentifier,
+      organizationName: 'YouConnect',
+      description: `${fullName} — YouConnect Digital Business Card`,
+      logoText: 'YouConnect',
+      foregroundColor: 'rgb(255, 255, 255)',
+      backgroundColor: 'rgb(15, 23, 42)',
+      labelColor: 'rgb(56, 189, 248)',
+      barcodes: [
+        {
+          format: 'PKBarcodeFormatQR',
+          message: String(publicUrl),
+          messageEncoding: 'iso-8859-1',
+          altText: String(card.vanitySlug ? `youconnect.app/p/${card.vanitySlug}` : 'youconnect.app'),
+        },
+      ],
+      generic: {
+        primaryFields: [
+          {
+            key: 'name',
+            label: company.toUpperCase(),
+            value: fullName,
+          },
+        ],
+        secondaryFields: [
+          {
+            key: 'role',
+            label: 'ROLE',
+            value: role,
+          },
+          {
+            key: 'edition',
+            label: 'CIRCLE',
+            value: `#${card.tag || 'Business'}`,
+          },
+        ],
+        auxiliaryFields: [
+          ...(email
+            ? [
+                {
+                  key: 'email',
+                  label: 'EMAIL',
+                  value: email,
+                },
+              ]
+            : []),
+          ...(phone
+            ? [
+                {
+                  key: 'phone',
+                  label: 'PHONE',
+                  value: phone,
+                },
+              ]
+            : []),
+        ],
+        backFields: [
+          {
+            key: 'url',
+            label: 'Digital Card URL',
+            value: String(publicUrl),
+          },
+        ],
+      },
+    };
+
+    const passJsonBuf = Buffer.from(JSON.stringify(passJsonObj, null, 2), 'utf8');
+    const bundleFiles: Array<{ name: string; data: Buffer }> = [
+      { name: 'pass.json', data: passJsonBuf },
+      { name: 'icon.png', data: MINIMAL_PASS_ICON_PNG },
+      { name: 'icon@2x.png', data: MINIMAL_PASS_ICON_PNG },
+      { name: 'logo.png', data: MINIMAL_PASS_ICON_PNG },
+      { name: 'logo@2x.png', data: MINIMAL_PASS_ICON_PNG },
+    ];
+
+    const manifestObj: Record<string, string> = {};
+    for (const f of bundleFiles) {
+      manifestObj[f.name] = crypto.createHash('sha1').update(f.data).digest('hex');
+    }
+    const manifestBuf = Buffer.from(JSON.stringify(manifestObj, null, 2), 'utf8');
+    bundleFiles.push({ name: 'manifest.json', data: manifestBuf });
+
+    // Optional cryptographic PKCS#7 detached signature if APPLE_PASS_CERT_PEM & APPLE_PASS_KEY_PEM are configured
+    const certPem = process.env.APPLE_PASS_CERT_PEM;
+    const keyPem = process.env.APPLE_PASS_KEY_PEM;
+    const wwdrPem = process.env.APPLE_WWDR_CERT_PEM;
+    let isCryptographicallySigned = false;
+
+    if (certPem && keyPem) {
+      const tmpDir = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'yc-pkpass-'));
+      try {
+        const manifestPath = path.join(tmpDir, 'manifest.json');
+        const certPath = path.join(tmpDir, 'signerCert.pem');
+        const keyPath = path.join(tmpDir, 'signerKey.pem');
+        const sigPath = path.join(tmpDir, 'signature');
+
+        await fs.promises.writeFile(manifestPath, manifestBuf);
+        await fs.promises.writeFile(certPath, certPem);
+        await fs.promises.writeFile(keyPath, keyPem);
+
+        const opensslArgs = [
+          'smime',
+          '-binary',
+          '-sign',
+          '-signer',
+          certPath,
+          '-inkey',
+          keyPath,
+          '-in',
+          manifestPath,
+          '-out',
+          sigPath,
+          '-outform',
+          'DER',
+        ];
+        if (wwdrPem) {
+          const wwdrPath = path.join(tmpDir, 'wwdr.pem');
+          await fs.promises.writeFile(wwdrPath, wwdrPem);
+          opensslArgs.splice(4, 0, '-certfile', wwdrPath);
+        }
+
+        await execFileAsync('openssl', opensslArgs);
+        const sigBuf = await fs.promises.readFile(sigPath);
+        bundleFiles.push({ name: 'signature', data: sigBuf });
+        isCryptographicallySigned = true;
+      } catch (sigErr) {
+        console.warn('Apple Pass OpenSSL signing skipped:', sigErr);
+      } finally {
+        await fs.promises.rm(tmpDir, { recursive: true, force: true }).catch(() => {});
+      }
+    }
+
+    const pkpassBuf = buildZipArchive(bundleFiles);
+
+    return res.json({
+      signed: isCryptographicallySigned,
+      serialNumber,
+      passTypeIdentifier,
+      pkpassBase64: pkpassBuf.toString('base64'),
+    });
+  } catch (err: any) {
+    return res.status(500).json({ error: 'Failed to build Apple Wallet pass', details: err?.message });
+  }
+});
+
+app.post('/api/wallet/google-pass', async (req, res) => {
+  try {
+    const { profile = {}, card = {}, publicUrl = 'https://youconnect.app' } = req.body || {};
+    const issuerId = process.env.GOOGLE_WALLET_ISSUER_ID || '';
+    const serviceAccountKeyJson = process.env.GOOGLE_WALLET_SERVICE_ACCOUNT_JSON || '';
+
+    const fullName = String(profile.name || 'YouConnect Member').slice(0, 60);
+    const role = String(profile.workData?.role || profile.role || 'Executive').slice(0, 60);
+    const company = String(profile.workData?.company || profile.company || 'YouConnect').slice(0, 60);
+
+    const genericObject = {
+      id: `${issuerId || 'youconnect'}.${card.id || 'card'}-${Date.now()}`,
+      classId: `${issuerId || 'youconnect'}.youconnect_digital_card`,
+      genericType: 'GENERIC_TYPE_UNSPECIFIED',
+      hexBackgroundColor: card.accentColor || '#4f46e5',
+      cardTitle: {
+        defaultValue: { language: 'en-US', value: 'YouConnect Digital Card' },
+      },
+      subheader: {
+        defaultValue: { language: 'en-US', value: `${role} · ${company}` },
+      },
+      header: {
+        defaultValue: { language: 'en-US', value: fullName },
+      },
+      barcode: {
+        type: 'QR_CODE',
+        value: String(publicUrl),
+        alternateText: String(card.vanitySlug ? `youconnect.app/p/${card.vanitySlug}` : 'youconnect.app'),
+      },
+    };
+
+    if (issuerId && serviceAccountKeyJson) {
+      try {
+        const sa = JSON.parse(serviceAccountKeyJson);
+        const header = Buffer.from(JSON.stringify({ alg: 'RS256', typ: 'JWT' })).toString('base64url');
+        const claims = Buffer.from(
+          JSON.stringify({
+            iss: sa.client_email,
+            aud: 'google',
+            typ: 'savetowallet',
+            iat: Math.floor(Date.now() / 1000),
+            origins: ['https://youconnect.app'],
+            payload: { genericObjects: [genericObject] },
+          })
+        ).toString('base64url');
+        const signer = crypto.createSign('RSA-SHA256');
+        signer.update(`${header}.${claims}`);
+        const sig = signer.sign(sa.private_key, 'base64url');
+        const jwt = `${header}.${claims}.${sig}`;
+        return res.json({
+          configured: true,
+          saveUrl: `https://pay.google.com/gp/v/save/${jwt}`,
+          genericObject,
+        });
+      } catch (jwtErr) {
+        console.warn('Google Wallet JWT signing note:', jwtErr);
+      }
+    }
+
+    return res.json({
+      configured: false,
+      genericObject,
+    });
+  } catch (err: any) {
+    return res.status(500).json({ error: 'Failed to build Google Wallet pass', details: err?.message });
+  }
+});
+
 // Start server with HTTP + WebSocket server and Vite middleware
 async function startServer() {
   const isDev = process.env.NODE_ENV !== 'production';
@@ -3131,7 +3454,7 @@ async function startServer() {
             website: sanitizeSafeUrlString(peer.website) || '',
             avatarUrl:
               sanitizeSafeUrlString(peer.avatarUrl) ||
-              'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=200&auto=format&fit=crop&q=80',
+              'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=200&fm=jpg&fit=crop&q=80',
             customTagline: peer.customTagline || '',
             distanceMeters: Number(baseDistance.toFixed(1)),
             signalDbm,

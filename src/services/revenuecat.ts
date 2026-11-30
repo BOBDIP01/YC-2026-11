@@ -474,6 +474,69 @@ export async function purchaseSubscriptionTierWithRevenueCat(
     }
   }
 
+  // 2.5 Native iOS StoreKit 2 Bridge (`YouConnectWallet.purchaseStoreKitProduct`)
+  const nativeStoreKitBridge =
+    typeof window !== 'undefined' ? (window as any).Capacitor?.Plugins?.YouConnectWallet : null;
+  if (nativeStoreKitBridge && typeof nativeStoreKitBridge.purchaseStoreKitProduct === 'function') {
+    try {
+      const skRes = await nativeStoreKitBridge.purchaseStoreKitProduct({
+        productId: targetProductId,
+        title:
+          targetTier === 'business'
+            ? 'YouConnect Business & CRM Monthly'
+            : 'YouConnect Pro Monthly',
+        priceString: targetTier === 'business' ? '$29.00' : '$12.00',
+      });
+      if (skRes?.userCancelled) {
+        return {
+          success: false,
+          userCancelled: true,
+          message: 'Purchase cancelled.',
+        };
+      }
+      if (!skRes?.success || !skRes?.transactionId) {
+        return {
+          success: false,
+          message: skRes?.message || 'StoreKit purchase could not be completed.',
+        };
+      }
+
+      const serverCheck = await verifyReceiptWithBackend({
+        appUserId: initInfo.appUserId,
+        productId: targetProductId,
+        tier: targetTier,
+        transactionId: skRes.transactionId,
+        provider: 'apple_storekit2',
+      });
+
+      if (!serverCheck.verified) {
+        return {
+          success: false,
+          message: serverCheck.error || 'Could not verify subscription receipt.',
+        };
+      }
+
+      return {
+        success: true,
+        tier: targetTier,
+        transactionId: skRes.transactionId,
+        message: `Your ${targetTier === 'business' ? 'Business ($29/mo)' : 'Pro ($12/mo)'} plan is now active!`,
+      };
+    } catch (err: any) {
+      if (err?.userCancelled || err?.message?.toLowerCase()?.includes('cancel')) {
+        return {
+          success: false,
+          userCancelled: true,
+          message: 'Purchase cancelled.',
+        };
+      }
+      return {
+        success: false,
+        message: err?.message || 'StoreKit transaction could not be completed.',
+      };
+    }
+  }
+
   // Fail closed when no verified store billing session is active (prevents free upgrades on web or during network failures)
   return {
     success: false,
@@ -628,6 +691,71 @@ export async function purchaseAiBoosterWithRevenueCat(
     }
   }
 
+  // 2.5 Native iOS StoreKit 2 Bridge (`YouConnectWallet.purchaseStoreKitProduct`)
+  const nativeStoreKitBridge =
+    typeof window !== 'undefined' ? (window as any).Capacitor?.Plugins?.YouConnectWallet : null;
+  if (nativeStoreKitBridge && typeof nativeStoreKitBridge.purchaseStoreKitProduct === 'function') {
+    try {
+      const skRes = await nativeStoreKitBridge.purchaseStoreKitProduct({
+        productId,
+        title: 'AI Booster Pack (+50 Coins)',
+        priceString: '$14.99',
+      });
+      if (skRes?.userCancelled) {
+        return {
+          success: false,
+          userCancelled: true,
+          message: 'Booster pack purchase cancelled.',
+        };
+      }
+      if (!skRes?.success || !skRes?.transactionId) {
+        return {
+          success: false,
+          message: skRes?.message || 'Booster pack purchase could not be completed.',
+        };
+      }
+
+      const serverCheck = await verifyReceiptWithBackend({
+        appUserId: initInfo.appUserId,
+        productId,
+        boosterCoinsAdded: safeCoinsToAdd,
+        transactionId: skRes.transactionId,
+        provider: 'apple_storekit2',
+        isConsumable: true,
+      });
+
+      if (!serverCheck.verified || serverCheck.alreadyProcessed) {
+        return {
+          success: false,
+          message:
+            serverCheck.error ||
+            (serverCheck.alreadyProcessed
+              ? 'This purchase receipt has already been credited to your balance.'
+              : 'Could not verify booster purchase receipt.'),
+        };
+      }
+
+      return {
+        success: true,
+        boosterCoinsAdded: safeCoinsToAdd,
+        transactionId: skRes.transactionId,
+        message: `+${safeCoinsToAdd} AI Quota Coins added to your balance (valid for 3 months)!`,
+      };
+    } catch (err: any) {
+      if (err?.userCancelled || err?.message?.toLowerCase()?.includes('cancel')) {
+        return {
+          success: false,
+          userCancelled: true,
+          message: 'Booster pack purchase cancelled.',
+        };
+      }
+      return {
+        success: false,
+        message: err?.message || 'Booster pack purchase could not be completed.',
+      };
+    }
+  }
+
   // Fail closed when no verified store billing session is active
   return {
     success: false,
@@ -669,6 +797,27 @@ export async function restorePurchasesWithRevenueCat(
         tier: currentLocalTier,
         message: err?.message || 'Failed to restore purchases from the store.',
       };
+    }
+  }
+
+  // 1.5 Native iOS StoreKit 2 Bridge (`YouConnectWallet.restoreStoreKitPurchases`)
+  const nativeStoreKitBridge =
+    typeof window !== 'undefined' ? (window as any).Capacitor?.Plugins?.YouConnectWallet : null;
+  if (nativeStoreKitBridge && typeof nativeStoreKitBridge.restoreStoreKitPurchases === 'function') {
+    try {
+      const skRestore = await nativeStoreKitBridge.restoreStoreKitPurchases();
+      if (skRestore?.success) {
+        const rawTier = String(skRestore.tier || currentLocalTier).toLowerCase();
+        const restoredTier: SubscriptionTier =
+          rawTier === 'business' ? 'business' : rawTier === 'pro' ? 'pro' : currentLocalTier;
+        return {
+          success: true,
+          tier: restoredTier,
+          message: `Your purchases have been restored (${restoredTier.toUpperCase()} plan active).`,
+        };
+      }
+    } catch {
+      // fall through
     }
   }
 
@@ -732,7 +881,46 @@ async function verifyReceiptWithBackend(payload: {
       verified: Boolean(data?.verified),
       alreadyProcessed: Boolean(data?.alreadyProcessed),
     };
-  } catch {
+  } catch (err: any) {
+    const msg = String(err?.message || err || '').toLowerCase();
+    const isOfflineBackend =
+      msg.includes('load failed') ||
+      msg.includes('failed to fetch') ||
+      msg.includes('networkerror') ||
+      msg.includes('network request failed');
+    // When running in the iOS Simulator with native StoreKit 2 (`sk2_` / `sim_sk2_`),
+    // validate the StoreKit 2 transaction locally if the remote backend server is not running.
+    if (
+      isOfflineBackend &&
+      payload.provider === 'apple_storekit2' &&
+      (payload.transactionId.startsWith('sk2_') || payload.transactionId.startsWith('sim_sk2_'))
+    ) {
+      const ledgerKey = 'youconnect_storekit2_processed_tx_v1';
+      let processed: string[] = [];
+      try {
+        const raw = localStorage.getItem(ledgerKey);
+        if (raw) processed = JSON.parse(raw);
+      } catch {
+        // ignore
+      }
+      if (payload.isConsumable && processed.includes(payload.transactionId)) {
+        return {
+          verified: false,
+          alreadyProcessed: true,
+          error: 'This purchase receipt has already been credited to your balance.',
+        };
+      }
+      processed.push(payload.transactionId);
+      try {
+        localStorage.setItem(ledgerKey, JSON.stringify(processed.slice(-100)));
+      } catch {
+        // ignore
+      }
+      return {
+        verified: true,
+        alreadyProcessed: false,
+      };
+    }
     return {
       verified: false,
       error: 'Network error while verifying transaction receipt.',

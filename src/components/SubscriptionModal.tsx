@@ -136,8 +136,8 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
       : 0;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-3 sm:p-5 backdrop-blur-md animate-fade-in">
-      <div className="relative flex max-h-[92vh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl border border-slate-800 bg-[#0B101C] text-slate-100 shadow-2xl">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 px-3 sm:px-5 pt-[max(3.25rem,env(safe-area-inset-top))] pb-[max(1.25rem,env(safe-area-inset-bottom))] backdrop-blur-md animate-fade-in">
+      <div className="relative flex max-h-[84vh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl border border-slate-800 bg-[#0B101C] text-slate-100 shadow-2xl">
         {/* Top Header */}
         <div className="flex items-center justify-between border-b border-slate-800 bg-slate-950/90 px-5 py-4">
           <div className="flex items-center gap-3">

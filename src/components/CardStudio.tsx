@@ -250,13 +250,9 @@ export const CardStudio: React.FC<CardStudioProps> = ({
       setIsMobileEditorOpen(false);
       return;
     }
-    const targetKey = sectionKey || 'personal';
+    const targetKey = sectionKey || 'sharing';
     setIsMobileEditorOpen(true);
-    if (targetKey === 'personal' || targetKey === 'work' || targetKey === 'socials') {
-      if (desktopSectionFilter === 'card') setDesktopSectionFilter('all');
-    } else {
-      if (desktopSectionFilter === 'master') setDesktopSectionFilter('all');
-    }
+    setDesktopSectionFilter('card');
     setOpenAccordions({
       personal: targetKey === 'personal',
       work: targetKey === 'work',
@@ -267,9 +263,6 @@ export const CardStudio: React.FC<CardStudioProps> = ({
       theme: targetKey === 'theme',
       sharing: targetKey === 'sharing',
     });
-    window.setTimeout(() => {
-      mobileEditorSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }, 80);
   };
 
   const toggleAccordion = (key: keyof typeof openAccordions) => {
@@ -322,7 +315,7 @@ export const CardStudio: React.FC<CardStudioProps> = ({
   };
 
   const [imageHubSubTab, setImageHubSubTab] = useState<'avatar' | 'background'>('avatar');
-  const [paletteGroup, setPaletteGroup] = useState<'all' | 'signature' | 'metals'>('all');
+  const [themeSubTab, setThemeSubTab] = useState<'presets' | 'customize' | 'layout'>('presets');
   const [inlineBannerPrompt, setInlineBannerPrompt] = useState('');
   const [isGeneratingInlineBanner, setIsGeneratingInlineBanner] = useState(false);
   const [isCardSelectorOpen, setIsCardSelectorOpen] = useState(false);
@@ -1290,9 +1283,6 @@ export const CardStudio: React.FC<CardStudioProps> = ({
                     {activeCard.name}
                   </span>
                 </div>
-                <div className="text-[10px] text-slate-400 truncate">
-                  {activeCard.tag ? `#${activeCard.tag}` : 'Active Card'}
-                </div>
               </div>
             </div>
             <ChevronDown
@@ -1374,23 +1364,11 @@ export const CardStudio: React.FC<CardStudioProps> = ({
                         <div className="text-left min-w-0">
                           <div className="font-semibold truncate flex items-center gap-1.5">
                             <span>{c.name}</span>
-                            {c.avatarUrl && (
-                              <span className="px-1 py-0.2 rounded bg-purple-500/20 text-purple-300 border border-purple-500/30 text-[8px] font-mono">
-                                Custom Photo
-                              </span>
-                            )}
                             {isLockedByBasicTier && (
                               <span className="inline-flex items-center gap-0.5 rounded bg-amber-500/20 border border-amber-500/40 px-1.5 py-0.2 text-[9px] text-amber-300">
                                 <Lock className="h-2.5 w-2.5" /> Pro+
                               </span>
                             )}
-                          </div>
-                          <div
-                            className={`text-[10px] truncate ${
-                              isActive ? 'text-indigo-100 font-normal' : 'text-slate-400'
-                            }`}
-                          >
-                            #{c.tag || 'Card'}
                           </div>
                         </div>
                       </div>
@@ -1461,20 +1439,6 @@ export const CardStudio: React.FC<CardStudioProps> = ({
               <span>{copiedLink ? 'Copied' : 'Copy Link'}</span>
             </button>
           </div>
-
-          <button
-            type="button"
-            onClick={() => setIsQrNfcPanelOpen((prev) => !prev)}
-            className={`h-9 w-9 rounded-xl border flex items-center justify-center transition shadow-sm shrink-0 ${
-              isQrNfcPanelOpen
-                ? 'border-indigo-400 bg-indigo-600 text-white shadow-indigo-500/30'
-                : 'border-slate-700 bg-slate-800/90 hover:bg-slate-700 text-indigo-400 hover:text-indigo-300'
-            }`}
-            title="Instant QR & NFC Hardware"
-            aria-label="Toggle Instant QR & NFC Hardware"
-          >
-            <QrCode className="h-4 w-4" />
-          </button>
 
           {onDuplicateCard && (
             <button
@@ -1548,107 +1512,53 @@ export const CardStudio: React.FC<CardStudioProps> = ({
             />
           </div>
 
-          {/* Mobile (< lg) Quick-Recall Menu Dock: Keep Card Primary, Recall Data Menus on Demand */}
-          <div className="lg:hidden rounded-2xl border border-slate-800 bg-slate-900/80 p-3.5 space-y-3 shadow-lg backdrop-blur-md">
-            <div className="flex items-center justify-between gap-2">
-              <div className="min-w-0">
-                <span className="text-xs font-bold text-white flex items-center gap-1.5">
-                  <Sliders className="h-3.5 w-3.5 text-indigo-400 shrink-0" />
-                  <span>Fill & Customize Card Data</span>
-                </span>
-                <p className="text-[11px] text-slate-400 truncate">
-                  Tap an icon below to open that section (tap again to close)
-                </p>
-              </div>
-              {isMobileEditorOpen && (
+          {/* Compact 3-Section Customization Bar Below Card (Opens Overlay on Top of Card) */}
+          <div className="lg:hidden grid grid-cols-3 gap-2">
+            {(
+              [
+                {
+                  id: 'sharing',
+                  label: 'Visibility',
+                  icon: Eye,
+                  color: 'text-emerald-400',
+                  active: isMobileEditorOpen && openAccordions.sharing,
+                  onClick: () => handleRecallMobileSection('sharing'),
+                },
+                {
+                  id: 'image_hub',
+                  label: 'Image Hub',
+                  icon: Camera,
+                  color: 'text-purple-400',
+                  active: isMobileEditorOpen && (openAccordions.portrait || openAccordions.background),
+                  onClick: () => handleRecallMobileSection('portrait'),
+                },
+                {
+                  id: 'theme',
+                  label: 'Theme',
+                  icon: Palette,
+                  color: 'text-amber-300',
+                  active: isMobileEditorOpen && openAccordions.theme,
+                  onClick: () => handleRecallMobileSection('theme'),
+                },
+              ] as const
+            ).map((item) => {
+              const IconComp = item.icon;
+              return (
                 <button
+                  key={item.id}
                   type="button"
-                  onClick={() => setIsMobileEditorOpen(false)}
-                  className="px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition shrink-0 flex items-center gap-1"
+                  onClick={item.onClick}
+                  className={`flex flex-col items-center justify-center gap-1.5 py-3 px-2 rounded-2xl border text-xs font-semibold transition shadow-sm ${
+                    item.active
+                      ? 'border-indigo-500 bg-indigo-950/70 text-white'
+                      : 'border-slate-800 bg-slate-900/80 hover:bg-slate-800/80 text-slate-200'
+                  }`}
                 >
-                  <X className="h-3.5 w-3.5" />
-                  <span>Close</span>
+                  <IconComp className={`h-4 w-4 ${item.color}`} />
+                  <span className="truncate max-w-full">{item.label}</span>
                 </button>
-              )}
-            </div>
-
-            {/* Master Profile Group (Shared across all cards) */}
-            <div className="space-y-1.5">
-              <div className="flex items-center justify-between px-0.5">
-                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1">
-                  <User className="h-3 w-3 text-rose-400" />
-                  <span>Master Data (Shared · Fill Once)</span>
-                </span>
-                <span className="text-[9px] font-mono text-slate-500">Global</span>
-              </div>
-              <div className="grid grid-cols-3 gap-1.5">
-                {(
-                  [
-                    { key: 'personal', label: 'Identity', icon: User, color: 'text-rose-400' },
-                    { key: 'work', label: 'Work', icon: Briefcase, color: 'text-indigo-400' },
-                    { key: 'socials', label: 'Socials', icon: Globe, color: 'text-cyan-400' },
-                  ] as const
-                ).map((item) => {
-                  const IconComp = item.icon;
-                  const isActiveSection = isMobileEditorOpen && openAccordions[item.key];
-                  return (
-                    <button
-                      key={item.key}
-                      type="button"
-                      onClick={() => handleRecallMobileSection(item.key)}
-                      className={`flex flex-col items-center justify-center gap-1 py-2 px-1.5 rounded-xl border text-[11px] font-semibold transition ${
-                        isActiveSection
-                          ? 'border-indigo-500 bg-indigo-950/60 text-white shadow-sm'
-                          : 'border-slate-800 bg-slate-950/70 hover:bg-slate-800/70 text-slate-300'
-                      }`}
-                    >
-                      <IconComp className={`h-3.5 w-3.5 ${item.color}`} />
-                      <span className="truncate max-w-full">{item.label}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* This Card Group (Per-card personalization & privacy) */}
-            <div className="space-y-1.5 pt-1">
-              <div className="flex items-center justify-between px-0.5">
-                <span className="text-[10px] font-bold text-indigo-400 uppercase tracking-wider flex items-center gap-1 truncate">
-                  <Sparkles className="h-3 w-3 text-indigo-400 shrink-0" />
-                  <span className="truncate">This Card: {activeCard.name}</span>
-                </span>
-                <span className="text-[9px] font-mono text-indigo-400/80 shrink-0">Per-Card</span>
-              </div>
-              <div className="grid grid-cols-5 gap-1.5">
-                {(
-                  [
-                    { key: 'sharing', label: 'Visibility', icon: Eye, color: 'text-emerald-400' },
-                    { key: 'portrait', label: 'Portrait', icon: Camera, color: 'text-purple-400' },
-                    { key: 'background', label: 'Cover', icon: Image, color: 'text-teal-400' },
-                    { key: 'theme', label: 'Theme', icon: Palette, color: 'text-amber-300' },
-                    { key: 'beyond', label: 'Passions', icon: Sparkles, color: 'text-amber-400' },
-                  ] as const
-                ).map((item) => {
-                  const IconComp = item.icon;
-                  const isActiveSection = isMobileEditorOpen && openAccordions[item.key];
-                  return (
-                    <button
-                      key={item.key}
-                      type="button"
-                      onClick={() => handleRecallMobileSection(item.key)}
-                      className={`flex flex-col items-center justify-center gap-1 py-2 px-1 rounded-xl border text-[10px] font-semibold transition ${
-                        isActiveSection
-                          ? 'border-indigo-500 bg-indigo-950/60 text-white shadow-sm'
-                          : 'border-slate-800 bg-slate-950/70 hover:bg-slate-800/70 text-slate-300'
-                      }`}
-                    >
-                      <IconComp className={`h-3.5 w-3.5 ${item.color}`} />
-                      <span className="truncate max-w-full">{item.label}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
+              );
+            })}
           </div>
 
           {/* Quick Sharing Modalities: QR & NFC Card Box (Opened when Share icon is selected) */}
@@ -1730,15 +1640,6 @@ export const CardStudio: React.FC<CardStudioProps> = ({
                     <Mail className="h-3 w-3 text-purple-400" />
                     <span>Email Signature</span>
                   </button>
-                  <a
-                    href={getCardPublicUrl(activeCard)}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="flex items-center gap-1 px-2.5 py-1 rounded bg-indigo-600/30 hover:bg-indigo-600/50 text-indigo-200 text-xs font-medium transition border border-indigo-500/30"
-                  >
-                    <ExternalLink className="h-3 w-3" />
-                    <span>Test Mobile Card</span>
-                  </a>
                 </div>
               </div>
             </div>
@@ -1839,11 +1740,89 @@ export const CardStudio: React.FC<CardStudioProps> = ({
           )}
         </div>
 
-        {/* RIGHT COLUMN: Single-Level Collapsible Accordion Workspace (7 cols) */}
+        {/* RIGHT COLUMN (Desktop) / TOP OVERLAY SHEET (Mobile when open) */}
         <div
           ref={mobileEditorSectionRef}
-          className={`${isMobileEditorOpen ? 'block' : 'hidden lg:block'} lg:col-span-7 space-y-3 scroll-mt-20`}
+          onClick={(e) => {
+            if (isMobileEditorOpen && e.target === e.currentTarget) {
+              setIsMobileEditorOpen(false);
+            }
+          }}
+          className={`${
+            isMobileEditorOpen
+              ? 'fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-start justify-center px-3 pt-[max(3.5rem,env(safe-area-inset-top))] pb-20 lg:static lg:inset-auto lg:z-auto lg:bg-transparent lg:backdrop-blur-none lg:block lg:p-0'
+              : 'hidden lg:block'
+          } lg:col-span-7`}
         >
+          <div
+            className={`${
+              isMobileEditorOpen
+                ? 'w-full max-w-xl max-h-[78vh] overflow-y-auto rounded-2xl border border-indigo-500/40 bg-slate-950/95 p-3 shadow-2xl space-y-3 lg:max-w-none lg:max-h-none lg:overflow-visible lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none'
+                : 'space-y-3'
+            }`}
+          >
+            {/* Mobile Overlay Top Bar (Appears on top of card; includes Image Hub Portrait/Cover tabs & Done button) */}
+            {isMobileEditorOpen && (
+              <div className="lg:hidden sticky top-0 z-20 flex items-center justify-between gap-2 pb-2.5 border-b border-slate-800 bg-slate-950/95 backdrop-blur-md">
+                <div className="flex items-center gap-2 min-w-0">
+                  <span className="text-xs font-bold text-white truncate">
+                    {openAccordions.sharing
+                      ? 'Visibility'
+                      : openAccordions.portrait || openAccordions.background
+                      ? 'Image Hub'
+                      : openAccordions.theme
+                      ? 'Theme'
+                      : 'Customize Card'}
+                  </span>
+                  {(openAccordions.portrait || openAccordions.background) && (
+                    <div className="flex items-center gap-1 rounded-lg bg-slate-900 border border-slate-800 p-0.5 text-[11px]">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setOpenAccordions((prev) => ({
+                            ...prev,
+                            portrait: true,
+                            background: false,
+                          }))
+                        }
+                        className={`px-2 py-0.5 rounded-md font-semibold transition ${
+                          openAccordions.portrait
+                            ? 'bg-purple-600 text-white'
+                            : 'text-slate-400 hover:text-white'
+                        }`}
+                      >
+                        Portrait
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setOpenAccordions((prev) => ({
+                            ...prev,
+                            portrait: false,
+                            background: true,
+                          }))
+                        }
+                        className={`px-2 py-0.5 rounded-md font-semibold transition ${
+                          openAccordions.background
+                            ? 'bg-teal-600 text-white'
+                            : 'text-slate-400 hover:text-white'
+                        }`}
+                      >
+                        Cover
+                      </button>
+                    </div>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setIsMobileEditorOpen(false)}
+                  className="inline-flex items-center gap-1 rounded-lg bg-indigo-600 hover:bg-indigo-500 px-3 py-1 text-xs font-bold text-white transition shrink-0"
+                >
+                  <span>Done</span>
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            )}
           {/* Card Hub Workspace Header (Desktop only; Mobile uses the Quick-Recall Dock) */}
           <div className="hidden lg:flex items-center justify-between gap-2 px-1 pb-1">
             <div className="flex items-center gap-2.5">
@@ -2158,6 +2137,12 @@ export const CardStudio: React.FC<CardStudioProps> = ({
               ''
             ).trim();
 
+            const activeAvatarVal = (
+              activeCard.avatarUrl ||
+              profile.avatarUrl ||
+              ''
+            ).trim();
+
             // 1. Work & Corporate Data — automatically filter out unfilled Master Identity fields
             const availableWorkFields: Array<{
               key: keyof CardVisibleFields;
@@ -2233,6 +2218,11 @@ export const CardStudio: React.FC<CardStudioProps> = ({
             }> = (
               [
                 {
+                  key: 'profileImage' as keyof CardVisibleFields,
+                  label: 'Profile Image',
+                  desc: activeAvatarVal ? 'Profile photo on card' : '',
+                },
+                {
                   key: 'personalBio' as keyof CardVisibleFields,
                   label: 'Personal Bio & About Note',
                   desc: (profile.personalData?.bio || '').trim(),
@@ -2244,7 +2234,7 @@ export const CardStudio: React.FC<CardStudioProps> = ({
                 },
                 {
                   key: 'personalEmail' as keyof CardVisibleFields,
-                  label: 'Personal Email (iCloud/Gmail)',
+                  label: 'Personal Email',
                   desc: (profile.personalData?.email || '').trim(),
                 },
                 {
@@ -2259,7 +2249,7 @@ export const CardStudio: React.FC<CardStudioProps> = ({
                 },
                 {
                   key: 'gender' as keyof CardVisibleFields,
-                  label: 'Gender Identity',
+                  label: 'Gender',
                   desc: (profile.personalData?.gender || '').trim(),
                 },
                 {
@@ -2269,15 +2259,12 @@ export const CardStudio: React.FC<CardStudioProps> = ({
                 },
                 {
                   key: 'birthday' as keyof CardVisibleFields,
-                  label: 'Birthday Date (BDAY)',
+                  label: 'Birthday',
                   desc: (profile.personalData?.birthday || '').trim(),
                 },
                 {
                   key: 'emergencyContact' as keyof CardVisibleFields,
-                  label: `Emergency ICE Contacts (${
-                    (profile.personalData?.emergencyContacts?.filter((c) => c.name || c.phone).length ||
-                      (profile.personalData?.emergencyContact?.name ? 1 : 0))
-                  })`,
+                  label: 'Emergency Contacts',
                   desc: formatEmergency(
                     profile.personalData?.emergencyContact,
                     profile.personalData?.emergencyContacts
@@ -2289,9 +2276,15 @@ export const CardStudio: React.FC<CardStudioProps> = ({
             const personalFieldKeys = availablePersonalFields.map((f) => f.key);
             const isAllPersonalSelected =
               personalFieldKeys.length > 0 &&
-              personalFieldKeys.every((k) => !!activeCard.visibleFields[k]);
-            const activePersonalCount = personalFieldKeys.filter(
-              (k) => !!activeCard.visibleFields[k]
+              personalFieldKeys.every((k) =>
+                k === 'profileImage'
+                  ? activeCard.visibleFields.profileImage !== false
+                  : !!activeCard.visibleFields[k]
+              );
+            const activePersonalCount = personalFieldKeys.filter((k) =>
+              k === 'profileImage'
+                ? activeCard.visibleFields.profileImage !== false
+                : !!activeCard.visibleFields[k]
             ).length;
 
             // 3. Social Media Channels — automatically filter out unfilled social accounts (supports multiple profiles on same platform)
@@ -2571,7 +2564,10 @@ export const CardStudio: React.FC<CardStudioProps> = ({
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                       {availablePersonalFields.map((field) => {
-                        const isVisible = !!activeCard.visibleFields[field.key];
+                        const isVisible =
+                          field.key === 'profileImage'
+                            ? activeCard.visibleFields.profileImage !== false
+                            : !!activeCard.visibleFields[field.key];
                         return (
                           <div
                             key={field.key}
@@ -3184,9 +3180,11 @@ export const CardStudio: React.FC<CardStudioProps> = ({
                               <button
                                 type="button"
                                 onClick={() => {
-                                  onUpdateProfile({ ...profile, avatarUrl: activeCard.avatarUrl });
-                                  setAvatarCreationStatus(`Set as Master Profile default.`);
-                                  setTimeout(() => setAvatarCreationStatus(null), 3000);
+                                  if (activeCard.avatarUrl) {
+                                    onUpdateProfile({ ...profile, avatarUrl: activeCard.avatarUrl });
+                                    setAvatarCreationStatus(`Set as Master Profile default.`);
+                                    setTimeout(() => setAvatarCreationStatus(null), 3000);
+                                  }
                                 }}
                                 className="w-full px-2 py-1 rounded-lg border border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-300 text-[10px] font-medium transition text-center truncate"
                                 title="Make this photo the default for all cards"
@@ -4053,7 +4051,7 @@ export const CardStudio: React.FC<CardStudioProps> = ({
                     </span>
                   </div>
                   <p className="text-[11px] text-slate-400 truncate">
-                    Color palette, material texture, 8 card layouts, fonts, live status, and brand logo
+                    10 curated presets, custom material & color, layouts, fonts, and brand logo
                   </p>
                 </div>
               </div>
@@ -4065,68 +4063,162 @@ export const CardStudio: React.FC<CardStudioProps> = ({
             </button>
 
             {openAccordions.theme && (
-              <div className="p-4 sm:p-5 border-t border-slate-800/80 bg-slate-950/40 space-y-6 animate-in fade-in duration-150">
-                {/* PART 1: FINISH & PALETTE */}
-                <div className="space-y-3">
-                  {/* Compact Filter Bar */}
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-1.5">
-                      <Sparkles className="h-3.5 w-3.5 text-amber-400 shrink-0" />
-                      <span className="text-xs font-semibold text-white">
-                        Color & Material Palette
-                      </span>
-                    </div>
+              <div className="p-3.5 sm:p-5 border-t border-slate-800/80 bg-slate-950/40 space-y-4 animate-in fade-in duration-150">
+                {/* Clean 3-Tab Navigation Bar for Easy Discovery */}
+                <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-slate-950 border border-slate-800">
+                  {(
+                    [
+                      { id: 'presets', label: 'Templates' },
+                      { id: 'customize', label: 'Customize' },
+                      { id: 'layout', label: 'Layout & Logo' },
+                    ] as const
+                  ).map((tab) => (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      onClick={() => setThemeSubTab(tab.id)}
+                      className={`h-8 rounded-lg text-[11px] font-bold transition ${
+                        themeSubTab === tab.id
+                          ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40 shadow-sm'
+                          : 'text-slate-400 hover:text-slate-200 border border-transparent'
+                      }`}
+                    >
+                      {tab.label}
+                    </button>
+                  ))}
+                </div>
 
-                    <div className="inline-flex p-0.5 rounded-lg bg-slate-950 border border-slate-800 text-[10px]">
-                      {(
-                        [
-                          { id: 'all', label: 'All (12)' },
-                          { id: 'signature', label: 'Modern & Young (6)' },
-                          { id: 'metals', label: 'Classy Business (6)' },
-                        ] as const
-                      ).map((grp) => (
-                        <button
-                          key={grp.id}
-                          type="button"
-                          onClick={() => setPaletteGroup(grp.id)}
-                          className={`px-2.5 py-1 rounded-lg font-semibold transition ${
-                            paletteGroup === grp.id
-                              ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40'
-                              : 'text-slate-400 hover:text-slate-200'
-                          }`}
-                        >
-                          {grp.label}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  {/* Curated 12-Preset Modern & Young + Classy Business Swatch Grid */}
-                  <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
-                    {(
-                      [
-                        // MODERN & YOUNG (6)
+                {/* =============================================================== */}
+                {/* TAB 1: 3 SIGNATURE TEMPLATES × 4 CURATED COLORWAYS EACH         */}
+                {/* =============================================================== */}
+                {themeSubTab === 'presets' && (() => {
+                  const CARD_TEMPLATES = [
+                    {
+                      id: 'quiet_luxury' as const,
+                      title: 'Quiet Luxury',
+                      sub: 'Editorial Stationery',
+                      fontPairing: 'editorial_serif' as const,
+                      contentLayout: 'executive_left' as const,
+                      colors: [
                         {
-                          id: 'cyber',
-                          group: 'signature',
+                          id: 'swiss_editorial' as const,
+                          label: 'Geneva Ivory',
+                          sub: 'Cotton & Champagne',
+                          material: 'tactile_paper',
+                          gradient: 'from-[#FDFBF7] via-[#F2ECE1] to-[#E2D9C5]',
+                          accent: '#B48327',
+                          isLight: true,
+                        },
+                        {
+                          id: 'tailored_boss' as const,
+                          label: 'Savile Cashmere',
+                          sub: 'Warm Taupe & Bronze',
+                          material: 'tailored_pinstripe',
+                          gradient: 'from-[#F5EFE6] via-[#E5D5C0] to-[#C8B296]',
+                          accent: '#785A3C',
+                          isLight: true,
+                        },
+                        {
+                          id: 'frosted_glass' as const,
+                          label: 'Arctic Pearl',
+                          sub: 'Alabaster & Sky',
+                          material: 'frosted_glass',
+                          gradient: 'from-[#FFFFFF] via-[#E0F2FE] to-[#CBD5E1]',
+                          accent: '#0284C7',
+                          isLight: true,
+                        },
+                        {
+                          id: 'scuderia_corsa' as const,
+                          label: 'Bordeaux Reserve',
+                          sub: 'Oxblood & Gold',
+                          material: 'saffiano_leather',
+                          gradient: 'from-[#881337] via-[#4C0519] to-[#1F030B]',
+                          accent: '#E8C391',
+                          isLight: false,
+                        },
+                      ],
+                    },
+                    {
+                      id: 'obsidian_glass' as const,
+                      title: 'Obsidian Glass',
+                      sub: 'VIP Metal & Glass',
+                      fontPairing: 'architectural_grotesk' as const,
+                      contentLayout: 'structured_ledger' as const,
+                      colors: [
+                        {
+                          id: 'executive' as const,
+                          label: 'Obsidian & Gold',
+                          sub: 'Matte Noir & Satin Gold',
+                          material: 'brushed_metal',
+                          gradient: 'from-[#27272A] via-[#18181B] to-[#09090B]',
+                          accent: '#D4AF37',
+                          isLight: false,
+                        },
+                        {
+                          id: 'brushed_titanium' as const,
+                          label: 'Brushed Titanium',
+                          sub: 'Grade-5 Alloy',
+                          material: 'anodized_titanium',
+                          gradient: 'from-[#64748B] via-[#475569] to-[#1E293B]',
+                          accent: '#E2E8F0',
+                          isLight: false,
+                        },
+                        {
+                          id: 'royal_navy' as const,
+                          label: 'Mayfair Navy',
+                          sub: 'Sovereign Navy & Brass',
+                          material: 'brushed_metal',
+                          gradient: 'from-[#1E3A8A] via-[#0F2952] to-[#051024]',
+                          accent: '#D4AF37',
+                          isLight: false,
+                        },
+                        {
+                          id: 'firenze_heritage' as const,
+                          label: 'Connaught Green',
+                          sub: 'Racing Emerald & Gold',
+                          material: 'equestrian_stripe',
+                          gradient: 'from-[#065F46] via-[#064E3B] to-[#022C22]',
+                          accent: '#D4AF37',
+                          isLight: false,
+                        },
+                      ],
+                    },
+                    {
+                      id: 'executive_bento' as const,
+                      title: 'Executive Bento',
+                      sub: 'Modern Modular Grid',
+                      fontPairing: 'modern_sans' as const,
+                      contentLayout: 'swiss_grid' as const,
+                      colors: [
+                        {
+                          id: 'cyber' as const,
                           label: 'Cyber Pulse',
                           sub: 'Electric Cyan & Indigo',
                           material: 'holographic_foil',
                           gradient: 'from-[#06B6D4] via-[#1E3A8A] to-[#0F172A]',
                           accent: '#22D3EE',
+                          isLight: false,
                         },
                         {
-                          id: 'creative',
-                          group: 'signature',
+                          id: 'creative' as const,
                           label: 'Tokyo Ultraviolet',
                           sub: 'Neon Violet & Magenta',
                           material: 'holographic_foil',
                           gradient: 'from-[#D946EF] via-[#6D28D9] to-[#1E1B4B]',
                           accent: '#E879F9',
+                          isLight: false,
                         },
                         {
-                          id: 'frosted_glass',
-                          group: 'signature',
+                          id: 'emerald_luxury' as const,
+                          label: 'Neo-Mint Slate',
+                          sub: 'Electric Mint & Slate',
+                          material: 'anodized_titanium',
+                          gradient: 'from-[#10B981] via-[#0F2926] to-[#090D16]',
+                          accent: '#34D399',
+                          isLight: false,
+                        },
+                        {
+                          id: 'frosted_glass' as const,
                           label: 'Arctic Frost',
                           sub: 'Iridescent Pearl & Sky',
                           material: 'frosted_glass',
@@ -4134,261 +4226,673 @@ export const CardStudio: React.FC<CardStudioProps> = ({
                           accent: '#0284C7',
                           isLight: true,
                         },
-                        {
-                          id: 'emerald_luxury',
-                          group: 'signature',
-                          label: 'Neo-Mint Slate',
-                          sub: 'Electric Mint & Slate',
-                          material: 'anodized_titanium',
-                          gradient: 'from-[#10B981] via-[#0F2926] to-[#090D16]',
-                          accent: '#34D399',
-                        },
-                        {
-                          id: 'paris_sellier',
-                          group: 'signature',
-                          label: 'Solar Coral',
-                          sub: 'Vibrant Sunset & Rose',
-                          material: 'satin_silk',
-                          gradient: 'from-[#FB7185] via-[#E11D48] to-[#881337]',
-                          accent: '#FDE047',
-                        },
-                        {
-                          id: 'bento_dark',
-                          group: 'signature',
-                          label: 'Linear Carbon',
-                          sub: 'Electric Indigo & Noir',
-                          material: 'forged_carbon',
-                          gradient: 'from-[#4F46E5] via-[#1E1B4B] to-[#09090B]',
-                          accent: '#818CF8',
-                        },
-                        // CLASSY BUSINESS (6)
-                        {
-                          id: 'royal_navy',
-                          group: 'metals',
-                          label: 'Mayfair Navy',
-                          sub: 'Sovereign Navy & Gold',
-                          material: 'brushed_metal',
-                          gradient: 'from-[#1E3A8A] via-[#0F2952] to-[#051024]',
-                          accent: '#D4AF37',
-                        },
-                        {
-                          id: 'executive',
-                          group: 'metals',
-                          label: 'Obsidian & Gold',
-                          sub: 'Matte Noir & 24k Gold',
-                          material: 'brushed_metal',
-                          gradient: 'from-[#27272A] via-[#18181B] to-[#09090B]',
-                          accent: '#D4AF37',
-                        },
-                        {
-                          id: 'brushed_titanium',
-                          group: 'metals',
-                          label: 'Silver Titanium',
-                          sub: 'Aerospace Grade-5 Alloy',
-                          material: 'anodized_titanium',
-                          gradient: 'from-[#64748B] via-[#475569] to-[#1E293B]',
-                          accent: '#E2E8F0',
-                        },
-                        {
-                          id: 'swiss_editorial',
-                          group: 'metals',
-                          label: 'Geneva Ivory',
-                          sub: 'Archival Cotton & Gold',
-                          material: 'tactile_paper',
-                          gradient: 'from-[#FDFBF7] via-[#F2ECE1] to-[#E2D9C5]',
-                          accent: '#B48327',
-                          isLight: true,
-                        },
-                        {
-                          id: 'firenze_heritage',
-                          group: 'metals',
-                          label: 'Connaught Green',
-                          sub: 'British Racing Emerald',
-                          material: 'equestrian_stripe',
-                          gradient: 'from-[#065F46] via-[#064E3B] to-[#022C22]',
-                          accent: '#D4AF37',
-                        },
-                        {
-                          id: 'tailored_boss',
-                          group: 'metals',
-                          label: 'Savile Taupe',
-                          sub: 'Warm Cashmere & Pinstripe',
-                          material: 'tailored_pinstripe',
-                          gradient: 'from-[#F5EFE6] via-[#E5D5C0] to-[#C8B296]',
-                          accent: '#78350F',
-                          isLight: true,
-                        },
-                      ] as const
-                    )
-                      .filter((t) => paletteGroup === 'all' || t.group === paletteGroup)
-                      .map((t) => {
-                        const isSelected = activeCard.theme === t.id;
-                        return (
-                          <button
-                            key={t.id}
-                            type="button"
-                            onClick={() =>
-                              onUpdateCard({
-                                ...activeCard,
-                                theme: t.id,
-                                materialFinish: t.material as any,
-                                accentColor: t.accent,
-                              })
-                            }
-                            className={`group flex items-center gap-2.5 rounded-xl border px-3 py-2.5 text-left transition-all ${
-                              isSelected
-                                ? 'border-amber-400 bg-slate-900 shadow-sm ring-1 ring-amber-400/35'
-                                : 'border-slate-800/90 bg-slate-950/85 hover:border-slate-700 hover:bg-slate-900/60'
-                            }`}
-                          >
-                            {/* Left Color Swatch Pill */}
-                            <div
-                              className={`relative h-8 w-9 shrink-0 rounded-lg bg-gradient-to-br ${t.gradient} border flex items-center justify-end pr-1.5 overflow-hidden shadow-xs ${
-                                'isLight' in t && t.isLight ? 'border-stone-400/90' : 'border-white/25'
-                              }`}
-                            >
-                              <span
-                                className="h-2.5 w-2.5 rounded-full shadow-sm border border-black/30"
-                                style={{ backgroundColor: t.accent }}
-                              />
-                            </div>
+                      ],
+                    },
+                  ] as const;
 
-                            {/* Compact Label + Sub */}
-                            <div className="min-w-0 flex-1">
-                              <div className="flex items-center justify-between gap-1">
-                                <span
-                                  className={`text-xs font-bold truncate leading-tight ${
-                                    isSelected ? 'text-white' : 'text-slate-200'
-                                  }`}
-                                >
-                                  {t.label}
-                                </span>
-                                {isSelected && <Check className="h-3.5 w-3.5 text-amber-400 shrink-0" />}
-                              </div>
-                              <div className="text-[10px] text-slate-400 truncate leading-tight mt-0.5">
-                                {t.sub}
-                              </div>
-                            </div>
-                          </button>
-                        );
-                      })}
-                  </div>
+                  const resolvedTemplateId =
+                    activeCard.cardTemplate ||
+                    (activeCard.theme === 'swiss_editorial' ||
+                    activeCard.theme === 'tailored_boss' ||
+                    activeCard.theme === 'scuderia_corsa'
+                      ? 'quiet_luxury'
+                      : activeCard.theme === 'cyber' ||
+                        activeCard.theme === 'creative' ||
+                        activeCard.theme === 'emerald_luxury' ||
+                        activeCard.theme === 'frosted_glass'
+                      ? 'executive_bento'
+                      : 'obsidian_glass');
 
-                  {/* Compact Unified Surface Grain & Accent Toolbar (Zero Scrollbars, No Clipping) */}
-                  <div className="rounded-xl bg-slate-950/80 border border-slate-800/80 p-3 space-y-3">
-                    {/* Row 1: Scrollbar-Free Compact Texture Grid */}
-                    <div className="space-y-1.5">
-                      <div className="flex items-center justify-between">
-                        <span className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider">
-                          Surface Texture
-                        </span>
-                        <span className="text-[10px] font-mono text-amber-400/90 capitalize">
-                          {(activeCard.materialFinish || 'forged_carbon') === 'none'
-                            ? 'Plain Surface'
-                            : (activeCard.materialFinish || 'forged_carbon')
-                                .replace('saffiano_leather', 'Cross-Grain')
-                                .replace('equestrian_stripe', 'Ribbon Stripe')
-                                .replace(/_/g, ' ')}
-                        </span>
-                      </div>
-                      <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-1.5">
-                        {(
-                          [
-                            { id: 'forged_carbon', label: 'Carbon', swatch: 'bg-zinc-800 border-amber-400/40' },
-                            { id: 'saffiano_leather', label: 'Cross-Grain', swatch: 'bg-zinc-900 border-zinc-400/50' },
-                            { id: 'equestrian_stripe', label: 'Ribbon Stripe', swatch: 'bg-gradient-to-r from-[#065F46] via-white to-[#065F46] border-emerald-400/50' },
-                            { id: 'tailored_pinstripe', label: 'Pinstripe', swatch: 'bg-stone-800 border-[#C69C6D]/60' },
-                            { id: 'anodized_titanium', label: 'Titanium', swatch: 'bg-slate-600 border-slate-300/60' },
-                            { id: 'gold_leaf', label: '24k Gold', swatch: 'bg-amber-500/80 border-amber-300' },
-                            { id: 'brushed_metal', label: 'Brushed', swatch: 'bg-slate-700 border-slate-400' },
-                            { id: 'matte', label: 'Matte', swatch: 'bg-zinc-950 border-zinc-700' },
-                            { id: 'frosted_glass', label: 'Glass', swatch: 'bg-cyan-950 border-cyan-400/60' },
-                            { id: 'tactile_paper', label: 'Paper', swatch: 'bg-[#EAE6DB] border-stone-400' },
-                            { id: 'holographic', label: 'Holo Foil', swatch: 'bg-gradient-to-r from-cyan-500 via-fuchsia-500 to-amber-400 border-white/40' },
-                            { id: 'none', label: 'Plain', swatch: 'bg-transparent border-dashed border-slate-600' },
-                          ] as const
-                        ).map((m) => {
-                          const currentFinish = activeCard.materialFinish || 'forged_carbon';
-                          const active = currentFinish === m.id;
-                          return (
-                            <button
-                              key={m.id}
-                              type="button"
-                              onClick={() =>
-                                onUpdateCard({
-                                  ...activeCard,
-                                  materialFinish: m.id as any,
-                                })
-                              }
-                              className={`flex items-center gap-1.5 px-2 py-1.5 rounded-lg text-[10px] font-medium transition truncate ${
-                                active
-                                  ? 'bg-amber-500/20 text-amber-200 border border-amber-400/70 shadow-sm'
-                                  : 'bg-slate-900/90 text-slate-400 border border-slate-800 hover:border-slate-700 hover:text-slate-200'
-                              }`}
-                            >
-                              <span className={`h-2.5 w-2.5 rounded-sm border shrink-0 ${m.swatch}`} />
-                              <span className="truncate">{m.label}</span>
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
+                  const currentTemplate =
+                    CARD_TEMPLATES.find((tpl) => tpl.id === resolvedTemplateId) || CARD_TEMPLATES[1];
 
-                    {/* Row 2: Unclipped Accent Swatch Bar with Generous Spacing */}
-                    <div className="flex flex-wrap items-center justify-between gap-3 pt-2.5 border-t border-slate-800/70">
-                      <div className="flex flex-wrap items-center gap-3">
-                        <span className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider shrink-0">
-                          Accent
-                        </span>
-                        <div className="flex flex-wrap items-center gap-2.5 px-1 py-1">
-                          {[
-                            { color: '#D4AF37', label: 'Satin Gold' },
-                            { color: '#FACC15', label: 'Solar Gold' },
-                            { color: '#C69C6D', label: 'Warm Camel' },
-                            { color: '#DC2626', label: 'Crimson Red' },
-                            { color: '#E2E8F0', label: 'Platinum Ice' },
-                            { color: '#10B981', label: 'Deep Emerald' },
-                            { color: '#06B6D4', label: 'Electric Cyan' },
-                            { color: '#6366F1', label: 'Royal Indigo' },
-                          ].map((c) => {
-                            const isSelected =
-                              activeCard.accentColor?.toLowerCase() === c.color.toLowerCase();
+                  return (
+                    <div className="space-y-4 animate-in fade-in duration-150">
+                      {/* Step 1: Choose 1 of the 3 Signature Templates */}
+                      <div className="space-y-2">
+                        <div className="flex items-center justify-between">
+                          <span className="text-[11px] font-bold uppercase tracking-wider text-slate-300 flex items-center gap-1.5">
+                            <Sparkles className="h-3.5 w-3.5 text-amber-400 shrink-0" />
+                            <span>1. Choose Template</span>
+                          </span>
+                          <span className="text-[10px] font-mono text-slate-400">3 styles</span>
+                        </div>
+
+                        <div className="grid grid-cols-3 gap-2">
+                          {CARD_TEMPLATES.map((tpl) => {
+                            const isSelected = currentTemplate.id === tpl.id;
                             return (
                               <button
-                                key={c.color}
+                                key={tpl.id}
                                 type="button"
-                                onClick={() => onUpdateCard({ ...activeCard, accentColor: c.color })}
-                                title={c.label}
-                                className={`h-5 w-5 rounded-full transition-all shrink-0 ${
+                                onClick={() => {
+                                  const matchingColor =
+                                    tpl.colors.find((c) => c.id === activeCard.theme) || tpl.colors[0];
+                                  onUpdateCard({
+                                    ...activeCard,
+                                    cardTemplate: tpl.id,
+                                    theme: matchingColor.id,
+                                    materialFinish: matchingColor.material as any,
+                                    accentColor: matchingColor.accent,
+                                    fontPairing: tpl.fontPairing,
+                                    contentLayout: tpl.contentLayout,
+                                  });
+                                }}
+                                className={`group rounded-xl border p-2 text-left transition-all flex flex-col gap-2 ${
                                   isSelected
-                                    ? 'scale-110 ring-2 ring-white ring-offset-2 ring-offset-slate-950 shadow-sm'
-                                    : 'opacity-80 hover:opacity-100 hover:scale-105'
+                                    ? 'border-amber-400 bg-slate-900 shadow-sm ring-1 ring-amber-400/35'
+                                    : 'border-slate-800/90 bg-slate-950/85 hover:border-slate-700 hover:bg-slate-900/60'
                                 }`}
-                                style={{ backgroundColor: c.color }}
-                              />
+                              >
+                                {/* Mini Visual Template Preview */}
+                                {tpl.id === 'quiet_luxury' && (
+                                  <div className="w-full h-11 rounded-lg bg-gradient-to-br from-[#FDFBF7] via-[#F2ECE1] to-[#E2D9C5] border border-[#B48327]/50 p-1.5 flex flex-col justify-between">
+                                    <div className="flex items-center justify-between">
+                                      <div className="h-3.5 w-3.5 rounded bg-stone-800/80" />
+                                      <div className="h-2.5 w-2.5 rounded-full border border-[#B48327]" />
+                                    </div>
+                                    <div className="space-y-0.5">
+                                      <div className="h-1 w-3/4 rounded bg-stone-900/80" />
+                                      <div className="h-0.5 w-1/2 rounded bg-[#B48327]/80" />
+                                    </div>
+                                  </div>
+                                )}
+                                {tpl.id === 'obsidian_glass' && (
+                                  <div className="w-full h-11 rounded-lg bg-gradient-to-br from-[#27272A] via-[#141418] to-[#07070A] border border-[#D4AF37]/60 p-1.5 flex flex-col justify-between">
+                                    <div className="flex items-center justify-between">
+                                      <div className="h-3.5 w-3.5 rounded-full border border-[#D4AF37] bg-zinc-700" />
+                                      <div className="h-2.5 w-3 rounded bg-white/15 border border-white/20" />
+                                    </div>
+                                    <div className="grid grid-cols-2 gap-1">
+                                      <div className="h-2 rounded bg-white/10 border border-white/15" />
+                                      <div className="h-2 rounded bg-white/10 border border-white/15" />
+                                    </div>
+                                  </div>
+                                )}
+                                {tpl.id === 'executive_bento' && (
+                                  <div className="w-full h-11 rounded-lg bg-gradient-to-br from-[#0F172A] via-[#1E1B4B] to-[#090D16] border border-cyan-400/50 p-1.5 grid grid-cols-2 gap-1">
+                                    <div className="col-span-2 h-3 rounded bg-white/10 border border-white/15 flex items-center gap-1 px-1">
+                                      <div className="h-2 w-2 rounded-full bg-cyan-400" />
+                                      <div className="h-1 w-1/2 rounded bg-white/70" />
+                                    </div>
+                                    <div className="h-3 rounded bg-cyan-500/20 border border-cyan-400/30" />
+                                    <div className="h-3 rounded bg-emerald-500/20 border border-emerald-400/30" />
+                                  </div>
+                                )}
+
+                                <div className="min-w-0">
+                                  <div className="flex items-center justify-between gap-1">
+                                    <span
+                                      className={`text-[11px] font-bold truncate leading-tight ${
+                                        isSelected ? 'text-white' : 'text-slate-200'
+                                      }`}
+                                    >
+                                      {tpl.title}
+                                    </span>
+                                    {isSelected && <Check className="h-3 w-3 text-amber-400 shrink-0" />}
+                                  </div>
+                                  <div className="text-[9px] text-slate-400 truncate leading-tight mt-0.5">
+                                    {tpl.sub}
+                                  </div>
+                                </div>
+                              </button>
                             );
                           })}
                         </div>
                       </div>
 
-                      <label
-                        className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-800 hover:border-slate-700 cursor-pointer text-[10px] text-slate-300 shrink-0"
-                        title="Custom Hex Color"
+                      {/* Step 2: Choose 1 of the 4 Curated Colorways for this Template */}
+                      <div className="space-y-2">
+                        <div className="flex items-center justify-between">
+                          <span className="text-[11px] font-bold uppercase tracking-wider text-slate-300">
+                            2. {currentTemplate.title} Colors
+                          </span>
+                          <span className="text-[10px] font-mono text-amber-300/90">4 selections</span>
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-2">
+                          {currentTemplate.colors.map((t) => {
+                            const isSelected = activeCard.theme === t.id;
+                            return (
+                              <button
+                                key={`${currentTemplate.id}-${t.id}`}
+                                type="button"
+                                onClick={() =>
+                                  onUpdateCard({
+                                    ...activeCard,
+                                    cardTemplate: currentTemplate.id,
+                                    theme: t.id,
+                                    materialFinish: t.material as any,
+                                    accentColor: t.accent,
+                                  })
+                                }
+                                className={`group flex items-center gap-2.5 rounded-xl border px-2.5 py-2.5 text-left transition-all ${
+                                  isSelected
+                                    ? 'border-amber-400 bg-slate-900 shadow-sm ring-1 ring-amber-400/35'
+                                    : 'border-slate-800/90 bg-slate-950/85 hover:border-slate-700 hover:bg-slate-900/60'
+                                }`}
+                              >
+                                <div
+                                  className={`relative h-8 w-8 shrink-0 rounded-lg bg-gradient-to-br ${t.gradient} border flex items-center justify-end pr-1 overflow-hidden shadow-xs ${
+                                    t.isLight ? 'border-stone-400/90' : 'border-white/25'
+                                  }`}
+                                >
+                                  <span
+                                    className="h-2.5 w-2.5 rounded-full shadow-sm border border-black/30"
+                                    style={{ backgroundColor: t.accent }}
+                                  />
+                                </div>
+
+                                <div className="min-w-0 flex-1">
+                                  <div className="flex items-center justify-between gap-1">
+                                    <span
+                                      className={`text-xs font-bold truncate leading-tight ${
+                                        isSelected ? 'text-white' : 'text-slate-200'
+                                      }`}
+                                    >
+                                      {t.label}
+                                    </span>
+                                    {isSelected && <Check className="h-3.5 w-3.5 text-amber-400 shrink-0" />}
+                                  </div>
+                                  <div className="text-[10px] text-slate-400 truncate leading-tight mt-0.5">
+                                    {t.sub}
+                                  </div>
+                                </div>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+
+                      {/* Quick Jump to Customer Customization */}
+                      <button
+                        type="button"
+                        onClick={() => setThemeSubTab('customize')}
+                        className="w-full py-2 px-3 rounded-xl border border-slate-800 bg-slate-900/70 hover:bg-slate-800/80 text-[11px] font-semibold text-amber-300 flex items-center justify-between transition"
                       >
-                        <input
-                          type="color"
-                          value={activeCard.accentColor || '#D4AF37'}
-                          onChange={(e) =>
-                            onUpdateCard({ ...activeCard, accentColor: e.target.value })
-                          }
-                          className="h-3.5 w-3.5 rounded bg-transparent cursor-pointer border-0 p-0"
+                        <span>Customize surface material, color or font</span>
+                        <span className="font-mono text-xs">Customize &rarr;</span>
+                      </button>
+                    </div>
+                  );
+                })()}
+
+                {/* =============================================================== */}
+                {/* TAB 2: CUSTOMER CUSTOMIZATION (FINISH, ACCENT, FONT & DETAILS)  */}
+                {/* =============================================================== */}
+                {themeSubTab === 'customize' && (
+                  <div className="space-y-4 animate-in fade-in duration-150">
+                    {/* Surface Material & Custom Accent Color */}
+                    <div className="rounded-xl bg-slate-950/80 border border-slate-800/80 p-3.5 space-y-3">
+                      <div className="space-y-1.5">
+                        <div className="flex items-center justify-between">
+                          <span className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider">
+                            Surface Material
+                          </span>
+                          <span className="text-[10px] font-mono text-amber-400/90 capitalize">
+                            {(activeCard.materialFinish || 'brushed_metal') === 'none'
+                              ? 'Plain'
+                              : (activeCard.materialFinish || 'brushed_metal')
+                                  .replace('saffiano_leather', 'Cross-Grain')
+                                  .replace('equestrian_stripe', 'Ribbon Stripe')
+                                  .replace(/_/g, ' ')}
+                          </span>
+                        </div>
+                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+                          {(
+                            [
+                              { id: 'brushed_metal', label: 'Brushed Metal', swatch: 'bg-slate-700 border-slate-400' },
+                              { id: 'anodized_titanium', label: 'Titanium', swatch: 'bg-slate-600 border-slate-300/60' },
+                              { id: 'forged_carbon', label: 'Forged Carbon', swatch: 'bg-zinc-800 border-amber-400/40' },
+                              { id: 'saffiano_leather', label: 'Cross-Grain', swatch: 'bg-zinc-900 border-zinc-400/50' },
+                              { id: 'matte', label: 'Matte Noir', swatch: 'bg-zinc-950 border-zinc-700' },
+                              { id: 'frosted_glass', label: 'Frosted Glass', swatch: 'bg-cyan-950 border-cyan-400/60' },
+                              { id: 'tactile_paper', label: 'Cotton Paper', swatch: 'bg-[#EAE6DB] border-stone-400' },
+                              { id: 'holographic', label: 'Holo Foil', swatch: 'bg-gradient-to-r from-cyan-500 via-fuchsia-500 to-amber-400 border-white/40' },
+                            ] as const
+                          ).map((m) => {
+                            const currentFinish = activeCard.materialFinish || 'brushed_metal';
+                            const active = currentFinish === m.id;
+                            return (
+                              <button
+                                key={m.id}
+                                type="button"
+                                onClick={() =>
+                                  onUpdateCard({
+                                    ...activeCard,
+                                    materialFinish: m.id as any,
+                                  })
+                                }
+                                className={`flex items-center gap-1.5 px-2.5 py-2 rounded-lg text-[11px] font-medium transition truncate ${
+                                  active
+                                    ? 'bg-amber-500/20 text-amber-200 border border-amber-400/70 shadow-sm'
+                                    : 'bg-slate-900/90 text-slate-400 border border-slate-800 hover:border-slate-700 hover:text-slate-200'
+                                }`}
+                              >
+                                <span className={`h-2.5 w-2.5 rounded-sm border shrink-0 ${m.swatch}`} />
+                                <span className="truncate">{m.label}</span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+
+                      {/* Custom Accent Color Swatches + Hex Picker */}
+                      <div className="flex flex-wrap items-center justify-between gap-3 pt-2.5 border-t border-slate-800/70">
+                        <div className="flex flex-wrap items-center gap-2.5">
+                          <span className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider shrink-0">
+                            Accent
+                          </span>
+                          <div className="flex flex-wrap items-center gap-2 px-0.5 py-0.5">
+                            {[
+                              { color: '#D4AF37', label: 'Satin Gold' },
+                              { color: '#E8C391', label: 'Champagne' },
+                              { color: '#E2E8F0', label: 'Platinum' },
+                              { color: '#C69C6D', label: 'Bronze' },
+                              { color: '#34D399', label: 'Neo-Mint' },
+                              { color: '#22D3EE', label: 'Cyber Cyan' },
+                              { color: '#E879F9', label: 'Ultraviolet' },
+                              { color: '#6366F1', label: 'Indigo' },
+                            ].map((c) => {
+                              const isSelected =
+                                activeCard.accentColor?.toLowerCase() === c.color.toLowerCase();
+                              return (
+                                <button
+                                  key={c.color}
+                                  type="button"
+                                  onClick={() => onUpdateCard({ ...activeCard, accentColor: c.color })}
+                                  title={c.label}
+                                  className={`h-5 w-5 rounded-full transition-all shrink-0 ${
+                                    isSelected
+                                      ? 'scale-110 ring-2 ring-white ring-offset-2 ring-offset-slate-950 shadow-sm'
+                                      : 'opacity-80 hover:opacity-100 hover:scale-105'
+                                  }`}
+                                  style={{ backgroundColor: c.color }}
+                                />
+                              );
+                            })}
+                          </div>
+                        </div>
+
+                        <label
+                          className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-800 hover:border-slate-700 cursor-pointer text-[10px] text-slate-300 shrink-0"
+                          title="Pick any custom Hex color"
+                        >
+                          <input
+                            type="color"
+                            value={activeCard.accentColor || '#D4AF37'}
+                            onChange={(e) =>
+                              onUpdateCard({ ...activeCard, accentColor: e.target.value })
+                            }
+                            className="h-3.5 w-3.5 rounded bg-transparent cursor-pointer border-0 p-0"
+                          />
+                          <span className="font-mono uppercase">{activeCard.accentColor}</span>
+                        </label>
+                      </div>
+                    </div>
+
+                    {/* Typography */}
+                    <div className="p-3.5 rounded-xl border border-slate-800/90 bg-slate-950/70">
+                    {/* 2. Fonts & Styles */}
+                    <div className="space-y-2 pt-2.5 border-t border-slate-800/80">
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-semibold text-white">
+                          Fonts & Styles
+                        </span>
+                        <span className="text-[10px] font-mono text-slate-400">
+                          10 curated typefaces
+                        </span>
+                      </div>
+                      <div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5">
+                        {[
+                          {
+                            id: 'classic_bodoni',
+                            label: 'High-Fashion Didone',
+                            sample: 'Aa · Bodoni',
+                            fontClass: 'font-card-bodoni',
+                          },
+                          {
+                            id: 'roman_cinzel',
+                            label: 'Roman Heritage',
+                            sample: 'Aa · Cinzel',
+                            fontClass: 'font-card-cinzel',
+                          },
+                          {
+                            id: 'couture_display',
+                            label: 'Couture Display',
+                            sample: 'Aa · Cormorant',
+                            fontClass: 'font-card-couture',
+                          },
+                          {
+                            id: 'architectural_grotesk',
+                            label: 'Architectural',
+                            sample: 'Aa · Grotesk',
+                            fontClass: 'font-card-grotesk',
+                          },
+                          {
+                            id: 'modern_sans',
+                            label: 'Geometric Sans',
+                            sample: 'Aa · Jakarta',
+                            fontClass: 'font-card-sans',
+                          },
+                          {
+                            id: 'technical_mono',
+                            label: 'Technical Mono',
+                            sample: 'Aa · JetBrains',
+                            fontClass: 'font-card-mono',
+                          },
+                          {
+                            id: 'humanist_outfit',
+                            label: 'Pure Modernist',
+                            sample: 'Aa · Outfit',
+                            fontClass: 'font-card-outfit',
+                          },
+                          {
+                            id: 'editorial_serif',
+                            label: 'Editorial Serif',
+                            sample: 'Aa · Playfair',
+                            fontClass: 'font-card-serif',
+                          },
+                          {
+                            id: 'cyber_sora',
+                            label: 'Techno Precision',
+                            sample: 'Aa · Sora',
+                            fontClass: 'font-card-sora',
+                          },
+                          {
+                            id: 'avant_syne',
+                            label: 'Avant-Garde',
+                            sample: 'Aa · Syne',
+                            fontClass: 'font-card-syne',
+                          },
+                        ].map((fontOpt) => {
+                          const isSelected =
+                            (activeCard.fontPairing || 'modern_sans') === fontOpt.id;
+                          return (
+                            <button
+                              key={fontOpt.id}
+                              type="button"
+                              onClick={() =>
+                                onUpdateCard({
+                                  ...activeCard,
+                                  fontPairing: fontOpt.id as any,
+                                })
+                              }
+                              className={`px-2.5 py-2 rounded-xl border text-left transition ${
+                                isSelected
+                                  ? 'border-amber-400/85 bg-amber-950/25 text-white shadow-sm'
+                                  : 'border-slate-800 bg-slate-900/70 text-slate-400 hover:border-slate-700 hover:text-slate-200'
+                              }`}
+                            >
+                              <div className={`text-sm font-bold truncate ${fontOpt.fontClass}`}>
+                                {fontOpt.sample}
+                              </div>
+                              <div className="text-[9px] text-slate-500 truncate mt-0.5">
+                                {fontOpt.label}
+                              </div>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                    </div>
+
+                    {/* Live Presence & Time-Zone Bar */}
+                  {/* Live Presence & Time-Zone Bar */}
+                  <div className="p-4 rounded-xl border border-slate-800/90 bg-slate-950/70 space-y-3">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-2">
+                        <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
+                        <div>
+                          <span className="text-xs font-semibold text-white">
+                            Live Status & Local Time-Zone Pulse
+                          </span>
+                          <p className="text-[10px] text-slate-400">
+                            Shows your availability badge and live local clock on the card.
+                          </p>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const cur = activeCard.livePresence || {
+                            enabled: true,
+                            statusText: `Verified Identity · ${activeCard.name}`,
+                            availability: 'available',
+                            timezone: 'America/Los_Angeles',
+                          };
+                          onUpdateCard({
+                            ...activeCard,
+                            livePresence: { ...cur, enabled: !cur.enabled },
+                          });
+                        }}
+                        className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out ${
+                          activeCard.livePresence?.enabled !== false
+                            ? 'bg-emerald-600'
+                            : 'bg-slate-800'
+                        }`}
+                      >
+                        <span
+                          className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow transition duration-200 ease-in-out ${
+                            activeCard.livePresence?.enabled !== false
+                              ? 'translate-x-4'
+                              : 'translate-x-0'
+                          }`}
                         />
-                        <span className="font-mono uppercase">{activeCard.accentColor}</span>
-                      </label>
+                      </button>
+                    </div>
+
+                    {activeCard.livePresence?.enabled !== false && (
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-2 border-t border-slate-800/80">
+                        <div>
+                          <label className="block text-[10px] font-medium text-slate-400 mb-1">
+                            Availability
+                          </label>
+                          <select
+                            value={activeCard.livePresence?.availability || 'available'}
+                            onChange={(e) => {
+                              const cur = activeCard.livePresence || {
+                                enabled: true,
+                                statusText: `Verified Identity · ${activeCard.name}`,
+                                availability: 'available',
+                                timezone: 'America/Los_Angeles',
+                              };
+                              onUpdateCard({
+                                ...activeCard,
+                                livePresence: {
+                                  ...cur,
+                                  availability: e.target.value as any,
+                                },
+                              });
+                            }}
+                            className="w-full rounded-lg border border-slate-800 bg-slate-900 px-2.5 py-1.5 text-xs text-slate-200 focus:border-emerald-500 focus:outline-none"
+                          >
+                            <option value="available">🟢 Active Profile</option>
+                            <option value="event">🟡 At Summit / Event</option>
+                            <option value="deep_work">🟣 Focus / Deep Work</option>
+                            <option value="traveling">🔵 Traveling</option>
+                            <option value="do_not_disturb">🔴 Do Not Disturb</option>
+                          </select>
+                        </div>
+
+                        <div>
+                          <label className="block text-[10px] font-medium text-slate-400 mb-1">
+                            Time-Zone Clock
+                          </label>
+                          <select
+                            value={activeCard.livePresence?.timezone || 'America/Los_Angeles'}
+                            onChange={(e) => {
+                              const cur = activeCard.livePresence || {
+                                enabled: true,
+                                statusText: `Verified Identity · ${activeCard.name}`,
+                                availability: 'available',
+                                timezone: 'America/Los_Angeles',
+                              };
+                              onUpdateCard({
+                                ...activeCard,
+                                livePresence: { ...cur, timezone: e.target.value },
+                              });
+                            }}
+                            className="w-full rounded-lg border border-slate-800 bg-slate-900 px-2.5 py-1.5 text-xs text-slate-200 focus:border-emerald-500 focus:outline-none"
+                          >
+                            <option value="America/Los_Angeles">San Francisco (PT)</option>
+                            <option value="America/New_York">New York (ET)</option>
+                            <option value="Europe/London">London (GMT/BST)</option>
+                            <option value="Europe/Paris">Zurich / Milan (CET)</option>
+                            <option value="Asia/Dubai">Dubai (GST)</option>
+                            <option value="Asia/Singapore">Singapore (SGT)</option>
+                            <option value="Asia/Tokyo">Tokyo (JST)</option>
+                          </select>
+                        </div>
+
+                        <div>
+                          <label className="block text-[10px] font-medium text-slate-400 mb-1">
+                            Status Headline
+                          </label>
+                          <input
+                            type="text"
+                            value={
+                              activeCard.livePresence?.statusText ??
+                              `Verified Identity · ${activeCard.name || ''}`
+                            }
+                            onChange={(e) => {
+                              const cur = activeCard.livePresence || {
+                                enabled: true,
+                                statusText: '',
+                                availability: 'available',
+                                timezone: 'America/Los_Angeles',
+                              };
+                              onUpdateCard({
+                                ...activeCard,
+                                livePresence: { ...cur, statusText: e.target.value },
+                              });
+                            }}
+                            placeholder="Executive Identity · HQ"
+                            className="w-full rounded-lg border border-slate-800 bg-slate-900 px-2.5 py-1.5 text-xs text-slate-200 focus:border-emerald-500 focus:outline-none"
+                          />
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
+                    {/* Card Identity, Tagline, Public Handle & Video Pitch */}
+                  {/* INTEGRATED CARD INFORMATION, CONTEXTUAL TAGLINE & PUBLIC LINK */}
+                  <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+                    <div className="lg:col-span-7 p-4 rounded-xl border border-slate-800/90 bg-slate-950/70 space-y-3">
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-semibold text-white flex items-center gap-1.5">
+                          <CreditCard className="h-3.5 w-3.5 text-indigo-400" />
+                          <span>Card Identity, Tagline & Public Handle</span>
+                        </span>
+                        <span className="text-[10px] font-mono text-indigo-300">
+                          Card #{cards.findIndex((c) => c.id === activeCard.id) + 1}
+                        </span>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                          <label className="block text-[10px] font-semibold uppercase tracking-wider text-slate-400 mb-1">
+                            Card Name (Switcher Label)
+                          </label>
+                          <input
+                            type="text"
+                            value={activeCard.name || ''}
+                            onChange={(e) => onUpdateCard({ ...activeCard, name: e.target.value })}
+                            placeholder="e.g. Executive Work, VIP Social"
+                            className="w-full rounded-lg border border-slate-800 bg-slate-900 px-2.5 py-1.5 text-xs text-slate-200 focus:border-indigo-500 focus:outline-none"
+                          />
+                        </div>
+
+                        <div>
+                          <label className="block text-[10px] font-semibold uppercase tracking-wider text-slate-400 mb-1">
+                            Public Vanity Link
+                          </label>
+                          <div className="flex items-center gap-1 rounded-lg border border-slate-800 bg-slate-900 pl-2.5 pr-1 py-1 text-xs">
+                            <span className="font-mono text-slate-500 select-none">/p/</span>
+                            <input
+                              type="text"
+                              value={activeCard.vanitySlug || ''}
+                              onChange={(e) =>
+                                onUpdateCard({ ...activeCard, vanitySlug: e.target.value })
+                              }
+                              placeholder="your-handle"
+                              className="min-w-0 flex-1 bg-transparent text-slate-200 font-mono focus:outline-none"
+                            />
+                            <button
+                              type="button"
+                              onClick={handleCopyLink}
+                              className={`px-2 py-0.5 rounded text-[10px] font-semibold transition ${
+                                copiedLink
+                                  ? 'bg-emerald-500/20 text-emerald-300'
+                                  : 'bg-slate-800 hover:bg-slate-700 text-slate-300'
+                              }`}
+                            >
+                              {copiedLink ? 'Copied' : 'Copy'}
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div>
+                        <label className="block text-[10px] font-semibold uppercase tracking-wider text-slate-400 mb-1">
+                          Contextual Tagline / Subtitle on Card
+                        </label>
+                        <input
+                          type="text"
+                          value={activeCard.customTagline || ''}
+                          onChange={(e) =>
+                            onUpdateCard({ ...activeCard, customTagline: e.target.value })
+                          }
+                          placeholder="e.g. Connecting at Web Summit 2026 · Advisory & Angel Investing"
+                          className="w-full rounded-lg border border-slate-800 bg-slate-900 px-2.5 py-1.5 text-xs text-slate-200 focus:border-indigo-500 focus:outline-none"
+                        />
+                      </div>
+                    </div>
+
+                    {/* Video Business Card Pitch */}
+                    <div className="lg:col-span-5 p-4 rounded-xl border border-slate-800/90 bg-slate-950/70 space-y-2.5 flex flex-col justify-between">
+                      <div className="space-y-2.5">
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs font-semibold text-white flex items-center gap-1.5">
+                            <Video className="h-3.5 w-3.5 text-purple-400" />
+                            <span>Video Intro Pitch</span>
+                          </span>
+                          <span className="text-[10px] font-mono text-purple-400">30s Clip</span>
+                        </div>
+                        <p className="text-[10px] text-slate-400 leading-snug">
+                          Add an optional video greeting or pitch clip accessible directly from your digital card.
+                        </p>
+                        <div className="space-y-2">
+                          <input
+                            type="url"
+                            value={activeCard.videoIntroUrl || ''}
+                            onChange={(e) =>
+                              onUpdateCard({ ...activeCard, videoIntroUrl: e.target.value })
+                            }
+                            placeholder="Video URL (YouTube / MP4)"
+                            className="w-full rounded-lg border border-slate-800 bg-slate-900 px-2.5 py-1.5 text-xs text-slate-200 focus:border-purple-500 focus:outline-none"
+                          />
+                          <input
+                            type="text"
+                            value={activeCard.videoTitle || ''}
+                            onChange={(e) =>
+                              onUpdateCard({ ...activeCard, videoTitle: e.target.value })
+                            }
+                            placeholder="Callout title (e.g. Executive Intro)"
+                            className="w-full rounded-lg border border-slate-800 bg-slate-900 px-2.5 py-1.5 text-xs text-slate-200 focus:border-purple-500 focus:outline-none"
+                          />
+                        </div>
+                      </div>
                     </div>
                   </div>
-                </div>
+                  </div>
+                )}
 
+                {/* =============================================================== */}
+                {/* TAB 3: LAYOUT, PRESENTATION & BRAND LOGO                        */}
+                {/* =============================================================== */}
+                {themeSubTab === 'layout' && (
+                  <div className="space-y-4 animate-in fade-in duration-150">
                 {/* PART 2: LAYOUT & LIVE STATUS */}
                 <div className="space-y-5 pt-4 border-t border-slate-800/80">
                   {/* Streamlined 3-Card Presentation Selector (Single-Line on Phone & Desktop) */}
@@ -4644,381 +5148,10 @@ export const CardStudio: React.FC<CardStudioProps> = ({
                       </div>
                     </div>
 
-                    {/* 2. Fonts & Styles */}
-                    <div className="space-y-2 pt-2.5 border-t border-slate-800/80">
-                      <div className="flex items-center justify-between">
-                        <span className="text-xs font-semibold text-white">
-                          Fonts & Styles
-                        </span>
-                        <span className="text-[10px] font-mono text-slate-400">
-                          10 curated typefaces
-                        </span>
-                      </div>
-                      <div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5">
-                        {[
-                          {
-                            id: 'classic_bodoni',
-                            label: 'High-Fashion Didone',
-                            sample: 'Aa · Bodoni',
-                            fontClass: 'font-card-bodoni',
-                          },
-                          {
-                            id: 'roman_cinzel',
-                            label: 'Roman Heritage',
-                            sample: 'Aa · Cinzel',
-                            fontClass: 'font-card-cinzel',
-                          },
-                          {
-                            id: 'couture_display',
-                            label: 'Couture Display',
-                            sample: 'Aa · Cormorant',
-                            fontClass: 'font-card-couture',
-                          },
-                          {
-                            id: 'architectural_grotesk',
-                            label: 'Architectural',
-                            sample: 'Aa · Grotesk',
-                            fontClass: 'font-card-grotesk',
-                          },
-                          {
-                            id: 'modern_sans',
-                            label: 'Geometric Sans',
-                            sample: 'Aa · Jakarta',
-                            fontClass: 'font-card-sans',
-                          },
-                          {
-                            id: 'technical_mono',
-                            label: 'Technical Mono',
-                            sample: 'Aa · JetBrains',
-                            fontClass: 'font-card-mono',
-                          },
-                          {
-                            id: 'humanist_outfit',
-                            label: 'Pure Modernist',
-                            sample: 'Aa · Outfit',
-                            fontClass: 'font-card-outfit',
-                          },
-                          {
-                            id: 'editorial_serif',
-                            label: 'Editorial Serif',
-                            sample: 'Aa · Playfair',
-                            fontClass: 'font-card-serif',
-                          },
-                          {
-                            id: 'cyber_sora',
-                            label: 'Techno Precision',
-                            sample: 'Aa · Sora',
-                            fontClass: 'font-card-sora',
-                          },
-                          {
-                            id: 'avant_syne',
-                            label: 'Avant-Garde',
-                            sample: 'Aa · Syne',
-                            fontClass: 'font-card-syne',
-                          },
-                        ].map((fontOpt) => {
-                          const isSelected =
-                            (activeCard.fontPairing || 'modern_sans') === fontOpt.id;
-                          return (
-                            <button
-                              key={fontOpt.id}
-                              type="button"
-                              onClick={() =>
-                                onUpdateCard({
-                                  ...activeCard,
-                                  fontPairing: fontOpt.id as any,
-                                })
-                              }
-                              className={`px-2.5 py-2 rounded-xl border text-left transition ${
-                                isSelected
-                                  ? 'border-amber-400/85 bg-amber-950/25 text-white shadow-sm'
-                                  : 'border-slate-800 bg-slate-900/70 text-slate-400 hover:border-slate-700 hover:text-slate-200'
-                              }`}
-                            >
-                              <div className={`text-sm font-bold truncate ${fontOpt.fontClass}`}>
-                                {fontOpt.sample}
-                              </div>
-                              <div className="text-[9px] text-slate-500 truncate mt-0.5">
-                                {fontOpt.label}
-                              </div>
-                            </button>
-                          );
-                        })}
-                      </div>
                     </div>
                   </div>
 
-                  {/* Live Presence & Time-Zone Bar */}
-                  <div className="p-4 rounded-xl border border-slate-800/90 bg-slate-950/70 space-y-3">
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-2">
-                        <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
-                        <div>
-                          <span className="text-xs font-semibold text-white">
-                            Live Status & Local Time-Zone Pulse
-                          </span>
-                          <p className="text-[10px] text-slate-400">
-                            Shows your availability badge and live local clock on the card.
-                          </p>
-                        </div>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const cur = activeCard.livePresence || {
-                            enabled: true,
-                            statusText: `Verified Identity · ${activeCard.name}`,
-                            availability: 'available',
-                            timezone: 'America/Los_Angeles',
-                          };
-                          onUpdateCard({
-                            ...activeCard,
-                            livePresence: { ...cur, enabled: !cur.enabled },
-                          });
-                        }}
-                        className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out ${
-                          activeCard.livePresence?.enabled !== false
-                            ? 'bg-emerald-600'
-                            : 'bg-slate-800'
-                        }`}
-                      >
-                        <span
-                          className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow transition duration-200 ease-in-out ${
-                            activeCard.livePresence?.enabled !== false
-                              ? 'translate-x-4'
-                              : 'translate-x-0'
-                          }`}
-                        />
-                      </button>
-                    </div>
-
-                    {activeCard.livePresence?.enabled !== false && (
-                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-2 border-t border-slate-800/80">
-                        <div>
-                          <label className="block text-[10px] font-medium text-slate-400 mb-1">
-                            Availability
-                          </label>
-                          <select
-                            value={activeCard.livePresence?.availability || 'available'}
-                            onChange={(e) => {
-                              const cur = activeCard.livePresence || {
-                                enabled: true,
-                                statusText: `Verified Identity · ${activeCard.name}`,
-                                availability: 'available',
-                                timezone: 'America/Los_Angeles',
-                              };
-                              onUpdateCard({
-                                ...activeCard,
-                                livePresence: {
-                                  ...cur,
-                                  availability: e.target.value as any,
-                                },
-                              });
-                            }}
-                            className="w-full rounded-lg border border-slate-800 bg-slate-900 px-2.5 py-1.5 text-xs text-slate-200 focus:border-emerald-500 focus:outline-none"
-                          >
-                            <option value="available">🟢 Active Profile</option>
-                            <option value="event">🟡 At Summit / Event</option>
-                            <option value="deep_work">🟣 Focus / Deep Work</option>
-                            <option value="traveling">🔵 Traveling</option>
-                            <option value="do_not_disturb">🔴 Do Not Disturb</option>
-                          </select>
-                        </div>
-
-                        <div>
-                          <label className="block text-[10px] font-medium text-slate-400 mb-1">
-                            Time-Zone Clock
-                          </label>
-                          <select
-                            value={activeCard.livePresence?.timezone || 'America/Los_Angeles'}
-                            onChange={(e) => {
-                              const cur = activeCard.livePresence || {
-                                enabled: true,
-                                statusText: `Verified Identity · ${activeCard.name}`,
-                                availability: 'available',
-                                timezone: 'America/Los_Angeles',
-                              };
-                              onUpdateCard({
-                                ...activeCard,
-                                livePresence: { ...cur, timezone: e.target.value },
-                              });
-                            }}
-                            className="w-full rounded-lg border border-slate-800 bg-slate-900 px-2.5 py-1.5 text-xs text-slate-200 focus:border-emerald-500 focus:outline-none"
-                          >
-                            <option value="America/Los_Angeles">San Francisco (PT)</option>
-                            <option value="America/New_York">New York (ET)</option>
-                            <option value="Europe/London">London (GMT/BST)</option>
-                            <option value="Europe/Paris">Zurich / Milan (CET)</option>
-                            <option value="Asia/Dubai">Dubai (GST)</option>
-                            <option value="Asia/Singapore">Singapore (SGT)</option>
-                            <option value="Asia/Tokyo">Tokyo (JST)</option>
-                          </select>
-                        </div>
-
-                        <div>
-                          <label className="block text-[10px] font-medium text-slate-400 mb-1">
-                            Status Headline
-                          </label>
-                          <input
-                            type="text"
-                            value={
-                              activeCard.livePresence?.statusText ??
-                              `Verified Identity · ${activeCard.name || ''}`
-                            }
-                            onChange={(e) => {
-                              const cur = activeCard.livePresence || {
-                                enabled: true,
-                                statusText: '',
-                                availability: 'available',
-                                timezone: 'America/Los_Angeles',
-                              };
-                              onUpdateCard({
-                                ...activeCard,
-                                livePresence: { ...cur, statusText: e.target.value },
-                              });
-                            }}
-                            placeholder="Executive Identity · HQ"
-                            className="w-full rounded-lg border border-slate-800 bg-slate-900 px-2.5 py-1.5 text-xs text-slate-200 focus:border-emerald-500 focus:outline-none"
-                          />
-                        </div>
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Story Deck Slide 02 Editor */}
-                  <div className="p-4 rounded-xl border border-slate-800/90 bg-slate-950/70 space-y-3">
-                    <div className="flex items-center justify-between">
-                      <div>
-                        <span className="text-xs font-semibold text-white flex items-center gap-1.5">
-                          <Layers className="h-3.5 w-3.5 text-amber-400" />
-                          <span>Story Deck — Slide 02 Spotlight</span>
-                        </span>
-                        <p className="text-[10px] text-slate-400">
-                          Customize the executive brief shown on Slide 02 of the Story Deck mode.
-                        </p>
-                      </div>
-                      {activeCard.preferredLayout !== 'story_deck' && (
-                        <button
-                          type="button"
-                          onClick={() =>
-                            onUpdateCard({ ...activeCard, preferredLayout: 'story_deck' })
-                          }
-                          className="px-2.5 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-amber-300 text-[10px] font-semibold transition"
-                        >
-                          Activate Story Deck
-                        </button>
-                      )}
-                    </div>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-2 border-t border-slate-800/80">
-                      <div>
-                        <label className="block text-[10px] font-medium text-slate-400 mb-1">
-                          Spotlight Title
-                        </label>
-                        <input
-                          type="text"
-                          value={
-                            activeCard.storySpotlight?.title ??
-                            `${profile.company || 'Executive'} — Overview`
-                          }
-                          onChange={(e) => {
-                            const cur = activeCard.storySpotlight || {
-                              title: '',
-                              subtitle: profile.headline || '',
-                              badge: 'PROFILE HIGHLIGHTS',
-                              metricValue: activeCard.tag || '',
-                            };
-                            onUpdateCard({
-                              ...activeCard,
-                              storySpotlight: { ...cur, title: e.target.value },
-                            });
-                          }}
-                          className="w-full rounded-lg border border-slate-800 bg-slate-900 px-2.5 py-1.5 text-xs text-slate-200 focus:border-amber-500 focus:outline-none"
-                        />
-                      </div>
-
-                      <div>
-                        <label className="block text-[10px] font-medium text-slate-400 mb-1">
-                          Badge Label
-                        </label>
-                        <input
-                          type="text"
-                          value={activeCard.storySpotlight?.badge ?? 'PROFILE HIGHLIGHTS'}
-                          onChange={(e) => {
-                            const cur = activeCard.storySpotlight || {
-                              title: `${profile.company || 'Executive'} — Overview`,
-                              subtitle: profile.headline || '',
-                              badge: 'PROFILE HIGHLIGHTS',
-                              metricValue: activeCard.tag || '',
-                            };
-                            onUpdateCard({
-                              ...activeCard,
-                              storySpotlight: { ...cur, badge: e.target.value },
-                            });
-                          }}
-                          className="w-full rounded-lg border border-slate-800 bg-slate-900 px-2.5 py-1.5 text-xs text-slate-200 focus:border-amber-500 focus:outline-none"
-                        />
-                      </div>
-
-                      <div>
-                        <label className="block text-[10px] font-medium text-slate-400 mb-1">
-                          Key Tag / Metric
-                        </label>
-                        <input
-                          type="text"
-                          value={activeCard.storySpotlight?.metricValue ?? activeCard.tag ?? ''}
-                          onChange={(e) => {
-                            const cur = activeCard.storySpotlight || {
-                              title: `${profile.company || 'Executive'} — Overview`,
-                              subtitle: profile.headline || '',
-                              badge: 'PROFILE HIGHLIGHTS',
-                              metricValue: '',
-                            };
-                            onUpdateCard({
-                              ...activeCard,
-                              storySpotlight: { ...cur, metricValue: e.target.value },
-                            });
-                          }}
-                          className="w-full rounded-lg border border-slate-800 bg-slate-900 px-2.5 py-1.5 text-xs text-emerald-300 font-mono focus:border-amber-500 focus:outline-none"
-                        />
-                      </div>
-
-                      <div className="sm:col-span-3">
-                        <label className="block text-[10px] font-medium text-slate-400 mb-1">
-                          Executive Summary
-                        </label>
-                        <textarea
-                          rows={2}
-                          ref={(el) => {
-                            if (el) {
-                              el.style.height = 'auto';
-                              el.style.height = `${Math.max(54, el.scrollHeight)}px`;
-                            }
-                          }}
-                          value={activeCard.storySpotlight?.subtitle ?? profile.bio ?? ''}
-                          onChange={(e) => {
-                            e.currentTarget.style.height = 'auto';
-                            e.currentTarget.style.height = `${Math.max(54, e.currentTarget.scrollHeight)}px`;
-                            const cur = activeCard.storySpotlight || {
-                              title: `${profile.company || 'Executive'} — Overview`,
-                              subtitle: '',
-                              badge: 'PROFILE HIGHLIGHTS',
-                              metricValue: activeCard.tag || '',
-                            };
-                            onUpdateCard({
-                              ...activeCard,
-                              storySpotlight: { ...cur, subtitle: e.target.value },
-                            });
-                          }}
-                          className="w-full rounded-lg border border-slate-800 bg-slate-900 px-2.5 py-1.5 text-xs text-slate-200 leading-relaxed resize-none overflow-hidden focus:border-amber-500 focus:outline-none"
-                        />
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                {/* PART 3: LOGO, CARD HANDLE & VIDEO PITCH */}
-                <div className="space-y-5 pt-4 border-t border-slate-800/80">
+                    {/* Brand & Logo Management Studio */}
                   {/* ENHANCED BRAND & LOGO MANAGEMENT STUDIO */}
                   <div className="p-4 rounded-xl border border-slate-800/90 bg-slate-950/70 space-y-4">
                     <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800/80 pb-3">
@@ -5187,13 +5320,15 @@ export const CardStudio: React.FC<CardStudioProps> = ({
                       {/* Control 1: Logo Position on 3D Card */}
                       <div className="space-y-1.5">
                         <label className="text-[11px] font-semibold text-slate-300">
-                          Emblem Position on 3D Card
+                          Logo Position on 3D Card
                         </label>
-                        <div className="grid grid-cols-3 gap-1.5 text-xs">
+                        <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5 text-xs">
                           {[
-                            { id: 'top_right', label: 'Top-Right Emblem', desc: 'Floating luxury pedestal' },
+                            { id: 'top_left', label: 'Top-Left', desc: 'Upper left corner' },
+                            { id: 'top_center', label: 'Top-Center', desc: 'Centered header' },
+                            { id: 'top_right', label: 'Top-Right', desc: 'Upper right corner' },
                             { id: 'identity_row', label: 'Identity Row', desc: 'Beside company name' },
-                            { id: 'top_left', label: 'Top-Left Badge', desc: 'Beside smart chip' },
+                            { id: 'bottom_right', label: 'Bottom-Right', desc: 'Lower right corner' },
                           ].map((pos) => {
                             const isSelected = (activeCard.logoPlacement || 'top_right') === pos.id;
                             return (
@@ -5218,13 +5353,13 @@ export const CardStudio: React.FC<CardStudioProps> = ({
                       {/* Control 2: Logo Dimension */}
                       <div className="space-y-1.5">
                         <label className="text-[11px] font-semibold text-slate-300">
-                          Emblem Dimension & Scale
+                          Logo Size
                         </label>
                         <div className="grid grid-cols-3 gap-1.5 text-xs">
                           {[
-                            { id: 'compact', label: 'Compact', size: '24px' },
-                            { id: 'standard', label: 'Standard', size: '34px (Recommended)' },
-                            { id: 'prominent', label: 'Prominent', size: '44px (Hero Crest)' },
+                            { id: 'compact', label: 'Compact', size: '36px' },
+                            { id: 'standard', label: 'Standard', size: '52px (Recommended)' },
+                            { id: 'prominent', label: 'Prominent', size: '72px (Hero)' },
                           ].map((sz) => {
                             const isSelected = (activeCard.logoSize || 'standard') === sz.id;
                             return (
@@ -5335,146 +5470,140 @@ export const CardStudio: React.FC<CardStudioProps> = ({
                     </div>
                   </div>
 
-                  {/* INTEGRATED CARD INFORMATION, CONTEXTUAL TAGLINE & PUBLIC LINK */}
-                  <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-                    <div className="lg:col-span-7 p-4 rounded-xl border border-slate-800/90 bg-slate-950/70 space-y-3">
-                      <div className="flex items-center justify-between">
-                        <span className="text-xs font-semibold text-white flex items-center gap-1.5">
-                          <CreditCard className="h-3.5 w-3.5 text-indigo-400" />
-                          <span>Card Identity, Tagline & Public Handle</span>
-                        </span>
-                        <span className="text-[10px] font-mono text-indigo-300">
-                          Card #{cards.findIndex((c) => c.id === activeCard.id) + 1}
-                        </span>
-                      </div>
-
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        <div>
-                          <label className="block text-[10px] font-semibold uppercase tracking-wider text-slate-400 mb-1">
-                            Card Name (Switcher Label)
-                          </label>
-                          <input
-                            type="text"
-                            value={activeCard.name || ''}
-                            onChange={(e) => onUpdateCard({ ...activeCard, name: e.target.value })}
-                            placeholder="e.g. Executive Work, VIP Social"
-                            className="w-full rounded-lg border border-slate-800 bg-slate-900 px-2.5 py-1.5 text-xs text-slate-200 focus:border-indigo-500 focus:outline-none"
-                          />
-                        </div>
-
-                        <div>
-                          <label className="block text-[10px] font-semibold uppercase tracking-wider text-slate-400 mb-1">
-                            Public Vanity Link
-                          </label>
-                          <div className="flex items-center gap-1 rounded-lg border border-slate-800 bg-slate-900 pl-2.5 pr-1 py-1 text-xs">
-                            <span className="font-mono text-slate-500 select-none">/p/</span>
-                            <input
-                              type="text"
-                              value={activeCard.vanitySlug || ''}
-                              onChange={(e) =>
-                                onUpdateCard({ ...activeCard, vanitySlug: e.target.value })
-                              }
-                              placeholder="your-handle"
-                              className="min-w-0 flex-1 bg-transparent text-slate-200 font-mono focus:outline-none"
-                            />
-                            <button
-                              type="button"
-                              onClick={handleCopyLink}
-                              className={`px-2 py-0.5 rounded text-[10px] font-semibold transition ${
-                                copiedLink
-                                  ? 'bg-emerald-500/20 text-emerald-300'
-                                  : 'bg-slate-800 hover:bg-slate-700 text-slate-300'
-                              }`}
-                            >
-                              {copiedLink ? 'Copied' : 'Copy'}
-                            </button>
-                          </div>
-                        </div>
-                      </div>
-
+                    {/* Story Deck Slide 02 Editor (shown when Story Deck is active) */}
+                    {activeCard.preferredLayout === 'story_deck' && (
+                      <div className="p-4 rounded-xl border border-slate-800/90 bg-slate-950/70 space-y-3">
+                    <div className="flex items-center justify-between">
                       <div>
-                        <label className="block text-[10px] font-semibold uppercase tracking-wider text-slate-400 mb-1">
-                          Contextual Tagline / Subtitle on Card
+                        <span className="text-xs font-semibold text-white flex items-center gap-1.5">
+                          <Layers className="h-3.5 w-3.5 text-amber-400" />
+                          <span>Story Deck — Slide 02 Spotlight</span>
+                        </span>
+                        <p className="text-[10px] text-slate-400">
+                          Customize the executive brief shown on Slide 02 of the Story Deck mode.
+                        </p>
+                      </div>
+                      {activeCard.preferredLayout !== 'story_deck' && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            onUpdateCard({ ...activeCard, preferredLayout: 'story_deck' })
+                          }
+                          className="px-2.5 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-amber-300 text-[10px] font-semibold transition"
+                        >
+                          Activate Story Deck
+                        </button>
+                      )}
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-2 border-t border-slate-800/80">
+                      <div>
+                        <label className="block text-[10px] font-medium text-slate-400 mb-1">
+                          Spotlight Title
                         </label>
                         <input
                           type="text"
-                          value={activeCard.customTagline || ''}
-                          onChange={(e) =>
-                            onUpdateCard({ ...activeCard, customTagline: e.target.value })
+                          value={
+                            activeCard.storySpotlight?.title ??
+                            `${profile.company || 'Executive'} — Overview`
                           }
-                          placeholder="e.g. Connecting at Web Summit 2026 · Advisory & Angel Investing"
-                          className="w-full rounded-lg border border-slate-800 bg-slate-900 px-2.5 py-1.5 text-xs text-slate-200 focus:border-indigo-500 focus:outline-none"
+                          onChange={(e) => {
+                            const cur = activeCard.storySpotlight || {
+                              title: '',
+                              subtitle: profile.headline || '',
+                              badge: 'PROFILE HIGHLIGHTS',
+                              metricValue: activeCard.tag || '',
+                            };
+                            onUpdateCard({
+                              ...activeCard,
+                              storySpotlight: { ...cur, title: e.target.value },
+                            });
+                          }}
+                          className="w-full rounded-lg border border-slate-800 bg-slate-900 px-2.5 py-1.5 text-xs text-slate-200 focus:border-amber-500 focus:outline-none"
                         />
                       </div>
 
-                      {/* Cryptographic Security & Traceability Card Badge */}
-                      <div className="p-3 rounded-xl border border-indigo-500/30 bg-indigo-950/20 space-y-2">
-                        <div className="flex items-center justify-between">
-                          <span className="text-[11px] font-bold text-indigo-300 flex items-center gap-1.5">
-                            <ShieldCheck className="h-3.5 w-3.5 text-indigo-400" />
-                            <span>Card Traceability & Cryptographic ID</span>
-                          </span>
-                          <span className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 font-semibold">
-                            Tracked in Database
-                          </span>
-                        </div>
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px]">
-                          <div>
-                            <div className="text-[10px] text-slate-400 font-mono">Unique Security Number</div>
-                            <div className="font-mono font-bold text-white tracking-wider">
-                              {activeCard.cardSecurityNumber || 'YC-SEC-ACTIVE'}
-                            </div>
-                          </div>
-                          <div>
-                            <div className="text-[10px] text-slate-400 font-mono">Registered Account Trace</div>
-                            <div className="font-mono text-slate-300 truncate">
-                              {activeCard.securityTraceability?.registeredOwnerEmailMasked || profile.email || 'Registered User'}
-                            </div>
-                          </div>
-                        </div>
-                        <p className="text-[10px] text-slate-400 leading-snug">
-                          Every digital card is bound to your account with a tamper-proof cryptographic fingerprint, providing audit-trail verification across QR links and NFC shares.
-                        </p>
+                      <div>
+                        <label className="block text-[10px] font-medium text-slate-400 mb-1">
+                          Badge Label
+                        </label>
+                        <input
+                          type="text"
+                          value={activeCard.storySpotlight?.badge ?? 'PROFILE HIGHLIGHTS'}
+                          onChange={(e) => {
+                            const cur = activeCard.storySpotlight || {
+                              title: `${profile.company || 'Executive'} — Overview`,
+                              subtitle: profile.headline || '',
+                              badge: 'PROFILE HIGHLIGHTS',
+                              metricValue: activeCard.tag || '',
+                            };
+                            onUpdateCard({
+                              ...activeCard,
+                              storySpotlight: { ...cur, badge: e.target.value },
+                            });
+                          }}
+                          className="w-full rounded-lg border border-slate-800 bg-slate-900 px-2.5 py-1.5 text-xs text-slate-200 focus:border-amber-500 focus:outline-none"
+                        />
                       </div>
-                    </div>
 
-                    {/* Video Business Card Pitch */}
-                    <div className="lg:col-span-5 p-4 rounded-xl border border-slate-800/90 bg-slate-950/70 space-y-2.5 flex flex-col justify-between">
-                      <div className="space-y-2.5">
-                        <div className="flex items-center justify-between">
-                          <span className="text-xs font-semibold text-white flex items-center gap-1.5">
-                            <Video className="h-3.5 w-3.5 text-purple-400" />
-                            <span>Video Intro Pitch</span>
-                          </span>
-                          <span className="text-[10px] font-mono text-purple-400">30s Clip</span>
-                        </div>
-                        <p className="text-[10px] text-slate-400 leading-snug">
-                          Add an optional video greeting or pitch clip accessible directly from your digital card.
-                        </p>
-                        <div className="space-y-2">
-                          <input
-                            type="url"
-                            value={activeCard.videoIntroUrl || ''}
-                            onChange={(e) =>
-                              onUpdateCard({ ...activeCard, videoIntroUrl: e.target.value })
+                      <div>
+                        <label className="block text-[10px] font-medium text-slate-400 mb-1">
+                          Key Tag / Metric
+                        </label>
+                        <input
+                          type="text"
+                          value={activeCard.storySpotlight?.metricValue ?? activeCard.tag ?? ''}
+                          onChange={(e) => {
+                            const cur = activeCard.storySpotlight || {
+                              title: `${profile.company || 'Executive'} — Overview`,
+                              subtitle: profile.headline || '',
+                              badge: 'PROFILE HIGHLIGHTS',
+                              metricValue: '',
+                            };
+                            onUpdateCard({
+                              ...activeCard,
+                              storySpotlight: { ...cur, metricValue: e.target.value },
+                            });
+                          }}
+                          className="w-full rounded-lg border border-slate-800 bg-slate-900 px-2.5 py-1.5 text-xs text-emerald-300 font-mono focus:border-amber-500 focus:outline-none"
+                        />
+                      </div>
+
+                      <div className="sm:col-span-3">
+                        <label className="block text-[10px] font-medium text-slate-400 mb-1">
+                          Executive Summary
+                        </label>
+                        <textarea
+                          rows={2}
+                          ref={(el) => {
+                            if (el) {
+                              el.style.height = 'auto';
+                              el.style.height = `${Math.max(54, el.scrollHeight)}px`;
                             }
-                            placeholder="Video URL (YouTube / MP4)"
-                            className="w-full rounded-lg border border-slate-800 bg-slate-900 px-2.5 py-1.5 text-xs text-slate-200 focus:border-purple-500 focus:outline-none"
-                          />
-                          <input
-                            type="text"
-                            value={activeCard.videoTitle || ''}
-                            onChange={(e) =>
-                              onUpdateCard({ ...activeCard, videoTitle: e.target.value })
-                            }
-                            placeholder="Callout title (e.g. Executive Intro)"
-                            className="w-full rounded-lg border border-slate-800 bg-slate-900 px-2.5 py-1.5 text-xs text-slate-200 focus:border-purple-500 focus:outline-none"
-                          />
-                        </div>
+                          }}
+                          value={activeCard.storySpotlight?.subtitle ?? profile.bio ?? ''}
+                          onChange={(e) => {
+                            e.currentTarget.style.height = 'auto';
+                            e.currentTarget.style.height = `${Math.max(54, e.currentTarget.scrollHeight)}px`;
+                            const cur = activeCard.storySpotlight || {
+                              title: `${profile.company || 'Executive'} — Overview`,
+                              subtitle: '',
+                              badge: 'PROFILE HIGHLIGHTS',
+                              metricValue: activeCard.tag || '',
+                            };
+                            onUpdateCard({
+                              ...activeCard,
+                              storySpotlight: { ...cur, subtitle: e.target.value },
+                            });
+                          }}
+                          className="w-full rounded-lg border border-slate-800 bg-slate-900 px-2.5 py-1.5 text-xs text-slate-200 leading-relaxed resize-none overflow-hidden focus:border-amber-500 focus:outline-none"
+                        />
                       </div>
                     </div>
                   </div>
-                </div>
+                    )}
+                  </div>
+                )}
               </div>
             )}
           </div>
@@ -5536,7 +5665,8 @@ export const CardStudio: React.FC<CardStudioProps> = ({
           </div>
 
           {/* ================================================================= */}
-                  </div>
+          </div>
+        </div>
       </div>
 
       {/* AI Bio Generator Modal */}

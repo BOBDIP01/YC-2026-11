@@ -67,7 +67,6 @@ export const CreateCardModal: React.FC<CreateCardModalProps> = ({
   const [name, setName] = useState('Tech & Advisory');
   const [category, setCategory] = useState<ProfileCategory>('business');
   const [tag, setTag] = useState('Business');
-  const [customTagInput, setCustomTagInput] = useState('');
   const [theme, setTheme] = useState<CardTheme>('cyber');
   const [accentColor, setAccentColor] = useState('#06B6D4');
   const [customTagline, setCustomTagline] = useState('');
@@ -237,7 +236,7 @@ export const CreateCardModal: React.FC<CreateCardModalProps> = ({
     e.preventDefault();
     if (!name.trim()) return;
 
-    const finalTag = customTagInput.trim() || tag;
+    const finalTag = tag;
     const resolvedFullName =
       [holderFirstName.trim(), holderLastName.trim()].filter(Boolean).join(' ') ||
       currentProfile.name;
@@ -302,8 +301,6 @@ export const CreateCardModal: React.FC<CreateCardModalProps> = ({
     }
   };
 
-
-  const activeCategoryConfig = PROFILE_CATEGORIES.find((c) => c.id === category) || PROFILE_CATEGORIES[0];
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-in fade-in duration-200">
@@ -389,9 +386,6 @@ export const CreateCardModal: React.FC<CreateCardModalProps> = ({
                   style={{ backgroundColor: `${accentColor}30`, borderColor: accentColor }}
                 >
                   {name || 'Card Profile'}
-                </span>
-                <span className="text-[10px] text-slate-400 bg-black/40 px-2 py-0.5 rounded font-mono">
-                  Tag: #{customTagInput || tag}
                 </span>
               </div>
             </div>
@@ -523,45 +517,9 @@ export const CreateCardModal: React.FC<CreateCardModalProps> = ({
                         {isSelected && <Check className="h-3.5 w-3.5 text-cyan-400" />}
                       </div>
                       <div className="text-xs font-bold text-slate-100">{cat.label}</div>
-                      <div className="text-[10px] text-slate-400 mt-0.5">{cat.badge}</div>
                     </button>
                   );
                 })}
-              </div>
-
-              {/* Tag Selector & Suggestions for the active category */}
-              <div className="pt-2 border-t border-slate-800/80">
-                <label className="block text-xs font-medium text-slate-300 mb-1.5">
-                  Category Tag (like Business, Work, Hobby, Family, Sport, Game, or Custom)
-                </label>
-                <div className="flex flex-wrap items-center gap-1.5 mb-2">
-                  {activeCategoryConfig.tags.map((t) => (
-                    <button
-                      key={t}
-                      type="button"
-                      onClick={() => {
-                        setTag(t);
-                        setCustomTagInput('');
-                      }}
-                      className={`px-2.5 py-1 rounded-md text-[11px] font-medium transition ${
-                        tag === t && !customTagInput
-                          ? 'bg-cyan-600 text-white font-bold shadow-sm'
-                          : 'bg-slate-800 text-slate-300 hover:bg-slate-700'
-                      }`}
-                    >
-                      #{t}
-                    </button>
-                  ))}
-                </div>
-                <div className="flex items-center gap-2">
-                  <input
-                    type="text"
-                    value={customTagInput}
-                    onChange={(e) => setCustomTagInput(e.target.value)}
-                    placeholder="Or type a custom tag (e.g. #Padel, #Volunteering)..."
-                    className="flex-1 rounded-lg border border-slate-800 bg-slate-900 px-3 py-1.5 text-xs text-slate-200 focus:border-cyan-500 focus:outline-none"
-                  />
-                </div>
               </div>
             </div>
 

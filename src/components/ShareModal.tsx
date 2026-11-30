@@ -37,7 +37,7 @@ export const ShareModal: React.FC<ShareModalProps> = ({
 }) => {
   const [qrUrl, setQrUrl] = useState('');
   const [copied, setCopied] = useState(false);
-  const [shareTab, setShareTab] = useState<'preview' | 'qr' | 'link' | 'nfc'>('preview');
+  const [shareTab, setShareTab] = useState<'preview' | 'qr' | 'link' | 'nfc'>('qr');
   const [qrFormat, setQrFormat] = useState<'weblink' | 'vcard'>('weblink');
   const [nfcWriting, setNfcWriting] = useState(false);
   const [nfcStatusMsg, setNfcStatusMsg] = useState<string | null>(null);
@@ -153,14 +153,9 @@ export const ShareModal: React.FC<ShareModalProps> = ({
           </button>
         </div>
 
-        {/* Tab 1: Interactive Card Preview (Recipient View Simulation) */}
+        {/* Tab 1: Interactive Card Preview */}
         {shareTab === 'preview' && (
           <div className="space-y-3">
-            <div className="rounded-xl border border-indigo-500/30 bg-indigo-950/30 px-3.5 py-2 text-[11px] text-indigo-200 flex items-center justify-between gap-2">
-              <span>
-                <strong>Recipient View Simulation:</strong> Shows only your selected info & images (QR code & Wallet Pass are private to you).
-              </span>
-            </div>
             <DigitalCardRenderer
               profile={profile}
               card={card}

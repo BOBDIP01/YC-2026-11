@@ -13,6 +13,13 @@ import {
   PortfolioItem,
 } from '../types';
 import { generateVCardString, downloadVCard } from '../utils/vcard';
+import {
+  generateWalletPassCard,
+  shareOrDownloadWalletPass,
+  shareOrDownloadPkpassBundle,
+  triggerNativeWalletAdd,
+  WalletPassExportResult,
+} from '../utils/walletPass';
 import { getCardPublicUrl, getCardDisplayUrl, publishCardToServer } from '../utils/urlHelper';
 import {
   MAJOR_SOCIAL_PLATFORMS,
@@ -102,20 +109,20 @@ export const DigitalCardRenderer: React.FC<DigitalCardRendererProps> = ({
       phone: resolvedHolderPhone,
       personalData: baseProfile.personalData
         ? {
-            ...baseProfile.personalData,
-            fullName: resolvedHolderName,
-            firstName: card.holderFirstName?.trim() || baseProfile.personalData.firstName,
-            lastName: card.holderLastName?.trim() || baseProfile.personalData.lastName,
-            email: card.holderEmail?.trim() || baseProfile.personalData.email,
-            phone: card.holderPhone?.trim() || baseProfile.personalData.phone,
-          }
+          ...baseProfile.personalData,
+          fullName: resolvedHolderName,
+          firstName: card.holderFirstName?.trim() || baseProfile.personalData.firstName,
+          lastName: card.holderLastName?.trim() || baseProfile.personalData.lastName,
+          email: card.holderEmail?.trim() || baseProfile.personalData.email,
+          phone: card.holderPhone?.trim() || baseProfile.personalData.phone,
+        }
         : undefined,
       workData: baseProfile.workData
         ? {
-            ...baseProfile.workData,
-            email: card.holderEmail?.trim() || baseProfile.workData.email,
-            phone: card.holderPhone?.trim() || baseProfile.workData.phone,
-          }
+          ...baseProfile.workData,
+          email: card.holderEmail?.trim() || baseProfile.workData.email,
+          phone: card.holderPhone?.trim() || baseProfile.workData.phone,
+        }
         : undefined,
     }),
     [
@@ -144,6 +151,8 @@ export const DigitalCardRenderer: React.FC<DigitalCardRendererProps> = ({
   const [qrDataUrl, setQrDataUrl] = useState('');
   const [copiedLink, setCopiedLink] = useState(false);
   const [walletNotice, setWalletNotice] = useState<string | null>(null);
+  const [activeWalletPass, setActiveWalletPass] = useState<WalletPassExportResult | null>(null);
+  const [isGeneratingWalletPass, setIsGeneratingWalletPass] = useState<'apple' | 'google' | null>(null);
 
   // Sync when preferredLayout or recipientMode changes
   useEffect(() => {
@@ -152,10 +161,7 @@ export const DigitalCardRenderer: React.FC<DigitalCardRendererProps> = ({
       if (card.preferredLayout) return resolveValidLayout(card.preferredLayout);
       return prev;
     });
-    if (recipientMode && isFlipped) {
-      setIsFlipped(false);
-    }
-  }, [card.preferredLayout, recipientMode, isFlipped]);
+  }, [card.preferredLayout, recipientMode]);
 
   // Multi-Plane Field Depth disabled for full-card chassis, while 3D Silhouette Stage uses optical field depth
   const parallaxEnabled = false;
@@ -183,8 +189,8 @@ export const DigitalCardRenderer: React.FC<DigitalCardRendererProps> = ({
   const cardSecurityNumber = card.cardSecurityNumber || 'YC-SEC-ACTIVE';
 
   const livePresence = card.livePresence || {
-    enabled: true,
-    statusText: `Active Profile · ${card.name}`,
+    enabled: false,
+    statusText: '',
     availability: 'available' as const,
     timezone: 'America/Los_Angeles',
   };
@@ -193,10 +199,10 @@ export const DigitalCardRenderer: React.FC<DigitalCardRendererProps> = ({
   const rawStatusText = livePresence.statusText || '';
   const ownerStatusText =
     !rawStatusText ||
-    rawStatusText.toLowerCase().includes('available for direct connection') ||
-    rawStatusText.toLowerCase().includes('ask me') ||
-    rawStatusText.toLowerCase().includes('verified identity')
-      ? `Active Profile · ${card.name}`
+      rawStatusText.toLowerCase().includes('available for direct connection') ||
+      rawStatusText.toLowerCase().includes('ask me') ||
+      rawStatusText.toLowerCase().includes('verified identity')
+      ? card.name
       : rawStatusText;
 
   const storySpotlight = card.storySpotlight || {
@@ -324,6 +330,28 @@ export const DigitalCardRenderer: React.FC<DigitalCardRendererProps> = ({
   const handleDownloadVCF = () => {
     const vcardStr = generateVCardString(profile, card);
     downloadVCard(`${profile.name}_${card.name}`, vcardStr);
+  };
+
+  const handleProvisionWalletPass = async (platform: 'apple' | 'google') => {
+    try {
+      setIsGeneratingWalletPass(platform);
+      setWalletNotice(
+        platform === 'apple'
+          ? 'Preparing Apple Wallet Pass...'
+          : 'Preparing Google Wallet Pass...'
+      );
+      const passResult = await generateWalletPassCard(profile, card, qrDataUrl, platform);
+      setActiveWalletPass(passResult);
+      const outcome = await triggerNativeWalletAdd(passResult);
+      setWalletNotice(outcome.detail);
+    } catch (err) {
+      console.error('Wallet pass provisioning error:', err);
+      handleDownloadVCF();
+      setWalletNotice('Contact Pass (.vcf) ready to import.');
+    } finally {
+      setIsGeneratingWalletPass(null);
+      setTimeout(() => setWalletNotice(null), 5000);
+    }
   };
 
   // Modern & Young + Classy Business Theme Design Tokens
@@ -586,15 +614,49 @@ export const DigitalCardRenderer: React.FC<DigitalCardRendererProps> = ({
     ...baseThemeConfig,
     fontFamily: cardFontClass,
   };
-  const pillSurfaceClass = themeConfig.isLight
-    ? 'bg-white/80 hover:bg-white/95 border-stone-900/15 text-stone-900 shadow-xs'
-    : 'bg-black/65 hover:bg-black/85 border-white/15 text-white';
-  const boxSurfaceClass = themeConfig.isLight
-    ? 'bg-white/75 border-stone-900/15 text-stone-900 shadow-xs'
-    : 'bg-black/45 border-white/15 text-white';
-  const darkPanelClass = themeConfig.isLight
-    ? 'bg-white/85 border-stone-900/15 text-stone-900 shadow-sm'
-    : 'bg-black/75 border-white/20 text-white';
+  const cardTemplate = card.cardTemplate;
+  const pillSurfaceClass =
+    cardTemplate === 'quiet_luxury'
+      ? themeConfig.isLight
+        ? 'bg-stone-900/[0.03] hover:bg-stone-900/[0.08] border-stone-900/20 text-stone-900'
+        : 'bg-white/[0.04] hover:bg-white/[0.1] border-white/20 text-white'
+      : cardTemplate === 'obsidian_glass'
+      ? themeConfig.isLight
+        ? 'backdrop-blur-md bg-white/75 hover:bg-white/95 border-stone-900/20 text-stone-900 shadow-inner'
+        : 'backdrop-blur-md bg-white/[0.08] hover:bg-white/[0.15] border-white/20 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.16)]'
+      : cardTemplate === 'executive_bento'
+      ? themeConfig.isLight
+        ? 'bg-white/90 hover:bg-white border-slate-900/15 text-slate-900 shadow-sm'
+        : 'backdrop-blur-md bg-slate-900/65 hover:bg-slate-800/85 border-white/20 text-white shadow-sm'
+      : themeConfig.isLight
+      ? 'bg-white/80 hover:bg-white/95 border-stone-900/15 text-stone-900 shadow-xs'
+      : 'bg-black/65 hover:bg-black/85 border-white/15 text-white';
+
+  const boxSurfaceClass =
+    cardTemplate === 'quiet_luxury'
+      ? themeConfig.isLight
+        ? 'bg-white/45 border-stone-900/15 text-stone-900'
+        : 'bg-black/25 border-white/15 text-white'
+      : cardTemplate === 'obsidian_glass'
+      ? themeConfig.isLight
+        ? 'backdrop-blur-md bg-white/70 border-stone-900/15 text-stone-900 shadow-inner'
+        : 'backdrop-blur-md bg-white/[0.06] border-white/15 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.12)]'
+      : cardTemplate === 'executive_bento'
+      ? themeConfig.isLight
+        ? 'bg-white/90 border-slate-900/15 text-slate-900 shadow-sm'
+        : 'backdrop-blur-md bg-white/[0.07] border-white/20 text-white shadow-md'
+      : themeConfig.isLight
+      ? 'bg-white/75 border-stone-900/15 text-stone-900 shadow-xs'
+      : 'bg-black/45 border-white/15 text-white';
+
+  const darkPanelClass =
+    cardTemplate === 'obsidian_glass'
+      ? themeConfig.isLight
+        ? 'backdrop-blur-md bg-white/85 border-stone-900/15 text-stone-900 shadow-sm'
+        : 'backdrop-blur-md bg-white/[0.08] border-white/20 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.14)]'
+      : themeConfig.isLight
+      ? 'bg-white/85 border-stone-900/15 text-stone-900 shadow-sm'
+      : 'bg-black/75 border-white/20 text-white';
 
   // Tactile Material Surface Texture Overlay (including Architectural & Luxury Maison finishes)
   const renderMaterialOverlay = (finish?: string) => {
@@ -623,9 +685,8 @@ export const DigitalCardRenderer: React.FC<DigitalCardRendererProps> = ({
             {/* Cross-Hatch Textured Leather Grain */}
             <div className="absolute inset-0 opacity-35 mix-blend-overlay bg-[repeating-linear-gradient(45deg,rgba(255,255,255,0.08)_0px,rgba(255,255,255,0.08)_1px,transparent_1px,transparent_5px),repeating-linear-gradient(-45deg,rgba(255,255,255,0.08)_0px,rgba(255,255,255,0.08)_1px,transparent_1px,transparent_5px)]" />
             <div
-              className={`absolute inset-1.5 rounded-xl border border-dashed ${
-                themeConfig.isLight ? 'border-stone-900/15' : 'border-white/15'
-              }`}
+              className={`absolute inset-1.5 rounded-xl border border-dashed ${themeConfig.isLight ? 'border-stone-900/15' : 'border-white/15'
+                }`}
             />
           </div>
         );
@@ -697,11 +758,10 @@ export const DigitalCardRenderer: React.FC<DigitalCardRendererProps> = ({
       default:
         return (
           <div
-            className={`absolute inset-0 pointer-events-none rounded-2xl overflow-hidden z-0 ${
-              themeConfig.isLight
-                ? 'opacity-25 shadow-[inset_0_0_40px_rgba(120,113,108,0.15)]'
-                : 'opacity-30 shadow-[inset_0_0_80px_rgba(0,0,0,0.6)]'
-            }`}
+            className={`absolute inset-0 pointer-events-none rounded-2xl overflow-hidden z-0 ${themeConfig.isLight
+              ? 'opacity-25 shadow-[inset_0_0_40px_rgba(120,113,108,0.15)]'
+              : 'opacity-30 shadow-[inset_0_0_80px_rgba(0,0,0,0.6)]'
+              }`}
           />
         );
     }
@@ -748,11 +808,10 @@ export const DigitalCardRenderer: React.FC<DigitalCardRendererProps> = ({
         />
         {/* Recessed Inner Depth Well Frame (0px Z with subtle inset shadow) */}
         <div
-          className={`absolute inset-2.5 rounded-xl pointer-events-none border ${
-            themeConfig.isLight
-              ? 'border-stone-900/10 shadow-[inset_0_4px_14px_rgba(28,25,23,0.07)]'
-              : 'border-white/10 shadow-[inset_0_12px_28px_rgba(0,0,0,0.85)]'
-          }`}
+          className={`absolute inset-2.5 rounded-xl pointer-events-none border ${themeConfig.isLight
+            ? 'border-stone-900/10 shadow-[inset_0_4px_14px_rgba(28,25,23,0.07)]'
+            : 'border-white/10 shadow-[inset_0_12px_28px_rgba(0,0,0,0.85)]'
+            }`}
           style={{
             transform: 'translateZ(2px)',
           }}
@@ -810,19 +869,19 @@ export const DigitalCardRenderer: React.FC<DigitalCardRendererProps> = ({
     switch (size) {
       case 'prominent':
         return {
-          img: 'max-h-11 sm:max-h-12 max-w-[130px]',
-          container: 'px-3 py-1.5 min-h-[48px] min-w-[56px]',
+          img: 'max-h-16 sm:max-h-20 max-w-[200px]',
+          container: 'px-3.5 py-2 min-h-[68px] min-w-[76px]',
         };
       case 'compact':
         return {
-          img: 'max-h-6 max-w-[80px]',
-          container: 'px-2 py-1 min-h-[32px] min-w-[36px]',
+          img: 'max-h-9 max-w-[110px]',
+          container: 'px-2.5 py-1.5 min-h-[42px] min-w-[46px]',
         };
       case 'standard':
       default:
         return {
-          img: 'max-h-8 sm:max-h-9 max-w-[105px]',
-          container: 'px-2.5 py-1 min-h-[38px] min-w-[44px]',
+          img: 'max-h-12 sm:max-h-14 max-w-[156px]',
+          container: 'px-3 py-1.5 min-h-[54px] min-w-[60px]',
         };
     }
   };
@@ -845,11 +904,13 @@ export const DigitalCardRenderer: React.FC<DigitalCardRendererProps> = ({
     extraFrameStyle?: React.CSSProperties,
     badgeElement?: React.ReactNode
   ) => {
+    if (card.visibleFields.profileImage === false) {
+      return null;
+    }
     return (
       <div
-        className={`group/portrait relative overflow-hidden select-none ${frameClassName} ${
-          onOpenImageHub && !recipientMode ? 'cursor-pointer hover:ring-2 hover:ring-indigo-400/80 transition-all' : ''
-        }`}
+        className={`group/portrait relative overflow-hidden select-none ${frameClassName} ${onOpenImageHub && !recipientMode ? 'cursor-pointer hover:ring-2 hover:ring-indigo-400/80 transition-all' : ''
+          }`}
         style={extraFrameStyle}
         title={onOpenImageHub && !recipientMode ? `Click to open Photo Hub · ${profile.name}` : profile.name}
         onClick={(e) => {
@@ -995,9 +1056,8 @@ export const DigitalCardRenderer: React.FC<DigitalCardRendererProps> = ({
       href: `mailto:${val}`,
       icon: (
         <Mail
-          className={`h-3.5 w-3.5 shrink-0 ${
-            themeConfig.isLight ? 'text-amber-700' : 'text-amber-300'
-          }`}
+          className={`h-3.5 w-3.5 shrink-0 ${themeConfig.isLight ? 'text-amber-700' : 'text-amber-300'
+            }`}
         />
       ),
     });
@@ -1012,9 +1072,8 @@ export const DigitalCardRenderer: React.FC<DigitalCardRendererProps> = ({
       href: `tel:${val}`,
       icon: (
         <Phone
-          className={`h-3.5 w-3.5 shrink-0 ${
-            themeConfig.isLight ? 'text-emerald-700' : 'text-emerald-400'
-          }`}
+          className={`h-3.5 w-3.5 shrink-0 ${themeConfig.isLight ? 'text-emerald-700' : 'text-emerald-400'
+            }`}
         />
       ),
       mono: true,
@@ -1030,9 +1089,8 @@ export const DigitalCardRenderer: React.FC<DigitalCardRendererProps> = ({
       href: `tel:${val}`,
       icon: (
         <Smartphone
-          className={`h-3.5 w-3.5 shrink-0 ${
-            themeConfig.isLight ? 'text-rose-700' : 'text-rose-400'
-          }`}
+          className={`h-3.5 w-3.5 shrink-0 ${themeConfig.isLight ? 'text-rose-700' : 'text-rose-400'
+            }`}
         />
       ),
       mono: true,
@@ -1048,9 +1106,8 @@ export const DigitalCardRenderer: React.FC<DigitalCardRendererProps> = ({
       href: `mailto:${val}`,
       icon: (
         <Mail
-          className={`h-3.5 w-3.5 shrink-0 ${
-            themeConfig.isLight ? 'text-rose-700' : 'text-rose-300'
-          }`}
+          className={`h-3.5 w-3.5 shrink-0 ${themeConfig.isLight ? 'text-rose-700' : 'text-rose-300'
+            }`}
         />
       ),
     });
@@ -1066,9 +1123,8 @@ export const DigitalCardRenderer: React.FC<DigitalCardRendererProps> = ({
       href: fullWeb,
       icon: (
         <Globe
-          className={`h-3.5 w-3.5 shrink-0 ${
-            themeConfig.isLight ? 'text-sky-700' : 'text-cyan-300'
-          }`}
+          className={`h-3.5 w-3.5 shrink-0 ${themeConfig.isLight ? 'text-sky-700' : 'text-cyan-300'
+            }`}
         />
       ),
     });
@@ -1081,9 +1137,8 @@ export const DigitalCardRenderer: React.FC<DigitalCardRendererProps> = ({
       value: `"${profile.personalData.nickname}"`,
       icon: (
         <User
-          className={`h-3.5 w-3.5 shrink-0 ${
-            themeConfig.isLight ? 'text-rose-700' : 'text-rose-300'
-          }`}
+          className={`h-3.5 w-3.5 shrink-0 ${themeConfig.isLight ? 'text-rose-700' : 'text-rose-300'
+            }`}
         />
       ),
     });
@@ -1096,9 +1151,8 @@ export const DigitalCardRenderer: React.FC<DigitalCardRendererProps> = ({
       value: profile.personalData.pronouns,
       icon: (
         <User
-          className={`h-3.5 w-3.5 shrink-0 ${
-            themeConfig.isLight ? 'text-indigo-700' : 'text-indigo-300'
-          }`}
+          className={`h-3.5 w-3.5 shrink-0 ${themeConfig.isLight ? 'text-indigo-700' : 'text-indigo-300'
+            }`}
         />
       ),
     });
@@ -1111,9 +1165,8 @@ export const DigitalCardRenderer: React.FC<DigitalCardRendererProps> = ({
       value: profile.personalData.gender,
       icon: (
         <User
-          className={`h-3.5 w-3.5 shrink-0 ${
-            themeConfig.isLight ? 'text-purple-700' : 'text-purple-300'
-          }`}
+          className={`h-3.5 w-3.5 shrink-0 ${themeConfig.isLight ? 'text-purple-700' : 'text-purple-300'
+            }`}
         />
       ),
     });
@@ -1123,12 +1176,11 @@ export const DigitalCardRenderer: React.FC<DigitalCardRendererProps> = ({
     sharedCoordinateItems.push({
       key: 'officeAddress',
       label: 'Office HQ',
-      value: `HQ: ${formatAddressLine(profile.workData?.officeAddress)}`,
+      value: formatAddressLine(profile.workData?.officeAddress),
       icon: (
         <MapPin
-          className={`h-3.5 w-3.5 shrink-0 ${
-            themeConfig.isLight ? 'text-indigo-700' : 'text-indigo-300'
-          }`}
+          className={`h-3.5 w-3.5 shrink-0 ${themeConfig.isLight ? 'text-indigo-700' : 'text-indigo-300'
+            }`}
         />
       ),
     });
@@ -1138,12 +1190,11 @@ export const DigitalCardRenderer: React.FC<DigitalCardRendererProps> = ({
     sharedCoordinateItems.push({
       key: 'homeAddress',
       label: 'Home Address',
-      value: `Home: ${formatAddressLine(profile.personalData?.address)}`,
+      value: formatAddressLine(profile.personalData?.address),
       icon: (
         <MapPin
-          className={`h-3.5 w-3.5 shrink-0 ${
-            themeConfig.isLight ? 'text-rose-700' : 'text-rose-300'
-          }`}
+          className={`h-3.5 w-3.5 shrink-0 ${themeConfig.isLight ? 'text-rose-700' : 'text-rose-300'
+            }`}
         />
       ),
     });
@@ -1153,12 +1204,11 @@ export const DigitalCardRenderer: React.FC<DigitalCardRendererProps> = ({
     sharedCoordinateItems.push({
       key: 'taxIdOrVat',
       label: 'Tax ID / VAT',
-      value: `VAT/EIN: ${profile.workData.taxIdOrVat}`,
+      value: profile.workData.taxIdOrVat,
       icon: (
         <ShieldCheck
-          className={`h-3.5 w-3.5 shrink-0 ${
-            themeConfig.isLight ? 'text-indigo-700' : 'text-indigo-400'
-          }`}
+          className={`h-3.5 w-3.5 shrink-0 ${themeConfig.isLight ? 'text-indigo-700' : 'text-indigo-400'
+            }`}
         />
       ),
       mono: true,
@@ -1169,12 +1219,11 @@ export const DigitalCardRenderer: React.FC<DigitalCardRendererProps> = ({
     sharedCoordinateItems.push({
       key: 'birthday',
       label: 'Birthday',
-      value: `BDAY: ${profile.personalData.birthday}`,
+      value: profile.personalData.birthday,
       icon: (
         <Calendar
-          className={`h-3.5 w-3.5 shrink-0 ${
-            themeConfig.isLight ? 'text-amber-700' : 'text-amber-300'
-          }`}
+          className={`h-3.5 w-3.5 shrink-0 ${themeConfig.isLight ? 'text-amber-700' : 'text-amber-300'
+            }`}
         />
       ),
     });
@@ -1185,22 +1234,21 @@ export const DigitalCardRenderer: React.FC<DigitalCardRendererProps> = ({
       profile.personalData?.emergencyContacts && profile.personalData.emergencyContacts.length > 0
         ? profile.personalData.emergencyContacts.filter((c) => Boolean(c.name || c.phone))
         : profile.personalData?.emergencyContact?.name
-        ? [profile.personalData.emergencyContact]
-        : [];
+          ? [profile.personalData.emergencyContact]
+          : [];
     ecList.forEach((ec, idx) => {
-      const ecText = `ICE${ecList.length > 1 ? ` #${idx + 1}` : ''}: ${ec.name}${
-        ec.relationship ? ` (${ec.relationship})` : ''
-      }${ec.phone ? ` · ${ec.phone}` : ''}`;
+      const ecText = `${ec.name}${ec.relationship ? ` (${ec.relationship})` : ''}${
+        ec.phone ? ` · ${ec.phone}` : ''
+      }`;
       sharedCoordinateItems.push({
         key: `emergencyContact-${idx}`,
-        label: `Emergency ICE ${ecList.length > 1 ? idx + 1 : ''}`.trim(),
+        label: `Emergency Contact ${ecList.length > 1 ? idx + 1 : ''}`.trim(),
         value: ecText,
         href: ec.phone ? `tel:${ec.phone}` : undefined,
         icon: (
           <Zap
-            className={`h-3.5 w-3.5 shrink-0 ${
-              themeConfig.isLight ? 'text-rose-700' : 'text-rose-400'
-            }`}
+            className={`h-3.5 w-3.5 shrink-0 ${themeConfig.isLight ? 'text-rose-700' : 'text-rose-400'
+              }`}
           />
         ),
         fullWidth: true,
@@ -1216,9 +1264,8 @@ export const DigitalCardRenderer: React.FC<DigitalCardRendererProps> = ({
     if (enabledSocialPlatforms.length === 0) return null;
     return (
       <div
-        className={`relative z-20 flex flex-wrap items-center gap-2 pt-2.5 ${
-          align === 'center' ? 'justify-center' : 'justify-start'
-        }`}
+        className={`relative z-20 flex flex-wrap items-center gap-2 pt-2.5 ${align === 'center' ? 'justify-center' : 'justify-start'
+          }`}
         onClick={(e) => e.stopPropagation()}
       >
         {enabledSocialPlatforms.map((entry) => {
@@ -1238,11 +1285,10 @@ export const DigitalCardRenderer: React.FC<DigitalCardRendererProps> = ({
               onClick={(e) => e.stopPropagation()}
               title={`${platform.name}${labelPart}${rawVal ? ` · ${rawVal}` : ''}`}
               aria-label={`Open ${platform.name}${labelPart}`}
-              className={`inline-flex items-center justify-center rounded-xl border transition-all duration-200 hover:scale-110 active:scale-95 h-8 w-8 backdrop-blur-sm ${
-                themeConfig.isLight
-                  ? 'bg-white/95 hover:bg-white shadow-sm'
-                  : 'bg-slate-950/85 hover:bg-slate-950 shadow-md'
-              }`}
+              className={`inline-flex items-center justify-center rounded-xl border transition-all duration-200 hover:scale-110 active:scale-95 h-8 w-8 backdrop-blur-sm ${themeConfig.isLight
+                ? 'bg-white/95 hover:bg-white shadow-sm'
+                : 'bg-slate-950/85 hover:bg-slate-950 shadow-md'
+                }`}
               style={{
                 borderColor: `${iconColor}55`,
                 backgroundColor: themeConfig.isLight ? '#FFFFFF' : 'rgba(9, 13, 22, 0.88)',
@@ -1264,82 +1310,77 @@ export const DigitalCardRenderer: React.FC<DigitalCardRendererProps> = ({
     <div className="w-full space-y-4">
       {/* Top Interactive Mode Navigation & Action Controls */}
       {interactive && (
-        <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-800">
-          {/* Segmented View Mode Switcher */}
-          <div className="flex flex-wrap items-center gap-1 bg-slate-900/90 border border-slate-800 p-1 rounded-xl text-xs font-medium">
+        <div className="space-y-2 pb-2 border-b border-slate-800">
+          {/* Full-Width Segmented View Mode Switcher */}
+          <div
+            className={`w-full grid ${
+              recipientMode ? 'grid-cols-2' : 'grid-cols-3'
+            } gap-1 bg-slate-900/90 border border-slate-800 p-1 rounded-xl text-xs font-medium`}
+          >
             <button
+              type="button"
               onClick={() => setLayoutMode('card_3d')}
-              className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg transition-all ${
+              className={`flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-lg transition-all ${
                 layoutMode === 'card_3d'
                   ? 'bg-indigo-600 text-white font-semibold shadow-sm'
                   : 'text-slate-400 hover:text-white hover:bg-slate-800/60'
               }`}
             >
-              <CreditCard className="h-3.5 w-3.5" />
+              <CreditCard className="h-3.5 w-3.5 shrink-0" />
               <span>3D Card</span>
             </button>
             <button
+              type="button"
               onClick={() => setLayoutMode('story_deck')}
-              className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg transition-all ${
+              className={`flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-lg transition-all ${
                 layoutMode === 'story_deck'
                   ? 'bg-gradient-to-r from-amber-500 to-indigo-600 text-white font-semibold shadow-sm'
                   : 'text-amber-300/90 hover:text-white hover:bg-slate-800/60'
               }`}
               title="Swipeable 3-Slide Executive Story Deck"
             >
-              <Layers className="h-3.5 w-3.5" />
+              <Layers className="h-3.5 w-3.5 shrink-0" />
               <span>Story Deck</span>
             </button>
             {!recipientMode && (
               <button
+                type="button"
                 onClick={() => setLayoutMode('wallet_pass')}
-                className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg transition-all ${
+                className={`flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-lg transition-all ${
                   layoutMode === 'wallet_pass'
                     ? 'bg-indigo-600 text-white font-semibold shadow-sm'
                     : 'text-slate-400 hover:text-white hover:bg-slate-800/60'
                 }`}
               >
-                <Smartphone className="h-3.5 w-3.5" />
+                <Smartphone className="h-3.5 w-3.5 shrink-0" />
                 <span>Pass</span>
               </button>
             )}
           </div>
 
-          {/* Quick Actions Bar */}
-          <div className="flex items-center gap-1.5">
-            {layoutMode === 'card_3d' && !recipientMode && (
+          {showRecipientActions && (
+            <div className="flex items-center justify-end gap-1.5">
               <button
-                onClick={() => setIsFlipped(!isFlipped)}
-                className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-200 transition border border-slate-700 shadow-sm"
-                title="Flip to back / front"
+                type="button"
+                onClick={() => setIsExchangeOpen(true)}
+                className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-xs font-semibold text-white transition shadow-sm"
+                title="Reciprocal Contact Exchange"
               >
-                <ArrowRightLeft className="h-3.5 w-3.5 text-indigo-400" />
-                <span>{isFlipped ? 'Front' : 'Flip QR'}</span>
+                <Send className="h-3.5 w-3.5" />
+                <span>Exchange</span>
               </button>
-            )}
 
-            {showRecipientActions && (
-              <>
-                <button
-                  onClick={() => setIsExchangeOpen(true)}
-                  className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-xs font-semibold text-white transition shadow-sm"
-                  title="Reciprocal Contact Exchange"
-                >
-                  <Send className="h-3.5 w-3.5" />
-                  <span>Exchange</span>
-                </button>
-
-                <button
-                  onClick={handleDownloadVCF}
-                  className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-xs font-semibold text-white transition shadow-sm"
-                  title="Save Contact vCard"
-                >
-                  <Download className="h-3.5 w-3.5" />
-                  <span className="hidden sm:inline">Save</span>
-                </button>
-              </>
-            )}
-          </div>
+              <button
+                type="button"
+                onClick={handleDownloadVCF}
+                className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-xs font-semibold text-white transition shadow-sm"
+                title="Save Contact vCard"
+              >
+                <Download className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">Save</span>
+              </button>
+            </div>
+          )}
         </div>
       )}
 
@@ -1354,20 +1395,19 @@ export const DigitalCardRenderer: React.FC<DigitalCardRendererProps> = ({
           style={{ perspective: '1100px' }}
         >
           <div
-            onClick={() => interactive && !recipientMode && setIsFlipped(!isFlipped)}
+            onClick={() => interactive && setIsFlipped(!isFlipped)}
             className={`digital-card-preserve relative w-full rounded-2xl border select-none transition-all duration-700 ease-out ${
-              interactive && !recipientMode ? 'cursor-pointer' : ''
+              interactive ? 'cursor-pointer' : ''
             } ${themeConfig.containerClass}`}
             style={{
               transformStyle: 'preserve-3d',
-              transform:
-                isFlipped && !recipientMode
-                  ? parallaxEnabled
-                    ? 'rotateY(188deg) rotateX(6deg)'
-                    : 'rotateY(180deg)'
-                  : parallaxEnabled
-                  ? 'rotateX(7deg) rotateY(-8deg)'
-                  : 'rotateY(0deg) rotateX(0deg)',
+              transform: isFlipped
+                ? parallaxEnabled
+                  ? 'rotateY(188deg) rotateX(6deg)'
+                  : 'rotateY(180deg)'
+                : parallaxEnabled
+                ? 'rotateX(7deg) rotateY(-8deg)'
+                : 'rotateY(0deg) rotateX(0deg)',
               minHeight: '415px',
             }}
           >
@@ -1386,6 +1426,26 @@ export const DigitalCardRenderer: React.FC<DigitalCardRendererProps> = ({
             >
               {/* Tactile Material Surface Overlay (Base Plane 0px) */}
               {renderMaterialOverlay(card.materialFinish)}
+
+              {/* Top-Left Corner Turn / Flip Button */}
+              {interactive && (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setIsFlipped(true);
+                  }}
+                  className={`absolute top-3 left-3 z-30 h-7 w-7 rounded-lg border flex items-center justify-center shadow-md transition hover:scale-105 ${
+                    themeConfig.isLight
+                      ? 'bg-white/85 hover:bg-stone-900 hover:text-white border-stone-900/20 text-stone-900'
+                      : 'bg-black/65 hover:bg-indigo-600 border-white/25 text-white'
+                  }`}
+                  title="Flip card to back"
+                  aria-label="Flip card to back"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" />
+                </button>
+              )}
 
               {/* ===================================================================== */}
               {/* DUAL BACKDROP ENGINE:                                                 */}
@@ -1414,36 +1474,24 @@ export const DigitalCardRenderer: React.FC<DigitalCardRendererProps> = ({
                     />
                   </div>
 
-                  {/* Z-PLANE 3 (+18px): Floating Header (NFC Chip, Logo & Edition Badge) */}
-                  <div
-                    className="relative z-10 flex items-start justify-between"
-                    style={{
-                      transform: 'translate3d(0px, 0px, 18px)',
-                    }}
-                  >
-                    <div className="flex items-center gap-3 drop-shadow-[0_6px_12px_rgba(0,0,0,0.85)]">
+                  {/* Z-PLANE 3 (+18px): Floating Brand Logo Header */}
+                  {companyLogo &&
+                    card.visibleFields.companyLogo !== false &&
+                    (logoPlacement === 'top_left' ||
+                      logoPlacement === 'top_center' ||
+                      logoPlacement === 'top_right') && (
                       <div
-                        className={`relative flex items-center justify-center w-11 h-9 rounded-md border overflow-hidden shadow-lg ${
-                          themeConfig.chipColor === 'silver'
-                            ? 'bg-gradient-to-tr from-slate-300 via-slate-100 to-slate-400 border-slate-500/70'
-                            : themeConfig.chipColor === 'bronze'
-                            ? 'bg-gradient-to-tr from-stone-400 via-amber-200 to-stone-500 border-stone-600/70'
-                            : 'bg-gradient-to-tr from-amber-400 via-amber-200 to-yellow-500 border-amber-600/60'
+                        className={`relative z-10 flex items-start ${
+                          logoPlacement === 'top_left'
+                            ? 'justify-start'
+                            : logoPlacement === 'top_center'
+                            ? 'justify-center'
+                            : 'justify-end'
                         }`}
+                        style={{
+                          transform: 'translate3d(0px, 0px, 18px)',
+                        }}
                       >
-                        <div className="w-full h-full border-t border-b border-black/30 flex items-center justify-center">
-                          <div className="w-4 h-4 border border-black/40 rounded-sm flex items-center justify-center">
-                            <div className="w-2 h-2 border border-black/50 rounded-xs" />
-                          </div>
-                        </div>
-                      </div>
-                      <div className="flex items-center text-amber-300 drop-shadow" title="Contactless NFC Enabled">
-                        <Radio className="h-5 w-5 transform -rotate-45" />
-                      </div>
-                    </div>
-
-                    <div className="flex flex-col items-end gap-2 drop-shadow-[0_6px_12px_rgba(0,0,0,0.85)]">
-                      {companyLogo && card.visibleFields.companyLogo !== false && logoPlacement === 'top_right' && (
                         <div
                           className={`rounded-xl bg-black/85 border border-white/25 flex items-center justify-center shrink-0 shadow-2xl transition-all duration-300 hover:scale-105 ${logoSizeClasses.container}`}
                           title={profile.workData?.company || profile.company}
@@ -1457,24 +1505,8 @@ export const DigitalCardRenderer: React.FC<DigitalCardRendererProps> = ({
                             className={`${logoSizeClasses.img} object-contain rounded-sm`}
                           />
                         </div>
-                      )}
-                      <div className="flex items-center gap-1.5">
-                        <span
-                          className="text-[10px] font-mono uppercase tracking-wider font-bold px-2.5 py-0.5 rounded border shadow-lg"
-                          style={{
-                            backgroundColor: `${card.accentColor}55`,
-                            borderColor: card.accentColor,
-                            color: '#ffffff',
-                          }}
-                        >
-                          {card.name}
-                        </span>
-                        <span className="text-[10px] font-mono px-2 py-0.5 rounded border bg-black/75 text-white border-white/20">
-                          #{card.tag || 'Executive'}
-                        </span>
                       </div>
-                    </div>
-                  </div>
+                    )}
 
                   {/* Z-PLANE 3.5 (+26px): Floating Live Presence & Time-Zone Status Bar */}
                   {livePresence.enabled && (
@@ -1509,24 +1541,22 @@ export const DigitalCardRenderer: React.FC<DigitalCardRendererProps> = ({
 
                   {/* Z-PLANE 4 (+48px): FOREGROUND SUBJECT — 3D Photorealistic Silhouette Cutout & Identity */}
                   <div
-                    className={`relative z-20 mt-2.5 flex items-end gap-4 ${
-                      activeContentLayout === 'centered_monolith' || activeContentLayout === 'magazine_masthead'
-                        ? 'flex-col items-center text-center'
-                        : activeContentLayout === 'structured_ledger' || activeContentLayout === 'asymmetric_hero'
+                    className={`relative z-20 mt-2.5 flex items-end gap-4 ${activeContentLayout === 'centered_monolith' || activeContentLayout === 'magazine_masthead'
+                      ? 'flex-col items-center text-center'
+                      : activeContentLayout === 'structured_ledger' || activeContentLayout === 'asymmetric_hero'
                         ? 'flex-row-reverse justify-between'
                         : activeContentLayout === 'split_columns' || activeContentLayout === 'swiss_grid'
-                        ? 'items-center justify-between'
-                        : ''
-                    }`}
+                          ? 'items-center justify-between'
+                          : ''
+                      }`}
                     style={{
                       transform: 'translate3d(0px, 0px, 48px)',
                     }}
                   >
                     {/* Frameless 3D Photorealistic Person Silhouette standing cleanly in front of the 3D stage */}
                     <div
-                      className={`group/portrait relative shrink-0 flex items-end justify-center w-24 sm:w-28 h-28 sm:h-32 -mb-0.5 overflow-hidden ${
-                        onOpenImageHub && !recipientMode ? 'cursor-pointer hover:opacity-95' : ''
-                      }`}
+                      className={`group/portrait relative shrink-0 flex items-end justify-center w-24 sm:w-28 h-28 sm:h-32 -mb-0.5 overflow-hidden ${onOpenImageHub && !recipientMode ? 'cursor-pointer hover:opacity-95' : ''
+                        }`}
                       title={onOpenImageHub && !recipientMode ? `Click to open Photo Hub · ${profile.name}` : profile.name}
                       onClick={(e) => {
                         if (onOpenImageHub && !recipientMode) {
@@ -1560,29 +1590,21 @@ export const DigitalCardRenderer: React.FC<DigitalCardRendererProps> = ({
 
                     </div>
 
-                    {/* Foreground Stage Right Block: In split_columns, show floating Executive Brief on stage so Identity lives in Left Column below */}
+                    {/* Foreground Stage Right Block: In split_columns, show floating Tagline on stage so Identity lives in Left Column below */}
                     {activeContentLayout === 'split_columns' ? (
                       <div className="min-w-0 flex-1 pb-3">
-                        {((card.customTagline || profile.headline) || sharedBioText) && (
+                        {(card.customTagline || profile.headline) && (
                           <div className="p-2.5 rounded-xl bg-black/70 border border-white/20 backdrop-blur-md shadow-[0_8px_20px_rgba(0,0,0,0.85)] space-y-1">
-                            {(card.customTagline || profile.headline) && (
-                              <p className="text-[11px] sm:text-xs italic leading-snug text-amber-200/95 line-clamp-2">
-                                "{card.customTagline || profile.headline}"
-                              </p>
-                            )}
-                            {sharedBioText && (
-                              <p className="text-[10px] sm:text-[11px] leading-relaxed text-slate-200/90 line-clamp-2">
-                                {sharedBioText}
-                              </p>
-                            )}
+                            <p className="text-[11px] sm:text-xs italic leading-snug text-amber-200/95 line-clamp-2">
+                              "{card.customTagline || profile.headline}"
+                            </p>
                           </div>
                         )}
                       </div>
                     ) : (
                       <div
-                        className={`min-w-0 flex-1 pb-3.5 ${
-                          activeContentLayout === 'structured_ledger' ? 'text-left' : ''
-                        }`}
+                        className={`min-w-0 flex-1 pb-3.5 ${activeContentLayout === 'structured_ledger' ? 'text-left' : ''
+                          }`}
                         style={{
                           textShadow: '0 4px 16px rgba(0,0,0,0.95), 0 1px 3px rgba(0,0,0,0.9)',
                         }}
@@ -1612,9 +1634,8 @@ export const DigitalCardRenderer: React.FC<DigitalCardRendererProps> = ({
                         )}
                         {card.visibleFields.location && profile.location && (
                           <div
-                            className={`flex items-center gap-1 text-[11px] text-slate-300 mt-0.5 ${
-                              activeContentLayout === 'centered_monolith' ? 'justify-center' : ''
-                            }`}
+                            className={`flex items-center gap-1 text-[11px] text-slate-300 mt-0.5 ${activeContentLayout === 'centered_monolith' ? 'justify-center' : ''
+                              }`}
                           >
                             <MapPin className="h-3 w-3 shrink-0 text-amber-300" />
                             <span className="truncate">{profile.location}</span>
@@ -1677,81 +1698,29 @@ export const DigitalCardRenderer: React.FC<DigitalCardRendererProps> = ({
                     )}
                   </div>
 
-                  {/* Card Header: Metallic NFC Chip, Brand Logo & Edition Badge */}
-                  <div
-                    className="relative z-10 flex items-start justify-between transition-all duration-500"
-                    style={{
-                      transformStyle: 'preserve-3d',
-                      transform: parallaxEnabled ? 'translateZ(36px) translateY(-2px)' : 'translateZ(0px)',
-                    }}
-                  >
-                    <div
-                      className="flex items-center gap-2.5"
-                      style={{
-                        transformStyle: 'preserve-3d',
-                        transform: parallaxEnabled ? 'translateZ(38px) translateY(-2px)' : 'translateZ(0px)',
-                        filter:
-                          parallaxEnabled && !themeConfig.isLight
-                            ? 'drop-shadow(6px 12px 14px rgba(0,0,0,0.8))'
-                            : undefined,
-                      }}
-                    >
+                  {/* Card Header: Brand Logo Placement (top_left / top_center / top_right) */}
+                  {companyLogo &&
+                    card.visibleFields.companyLogo !== false &&
+                    (logoPlacement === 'top_left' ||
+                      logoPlacement === 'top_center' ||
+                      logoPlacement === 'top_right') && (
                       <div
-                        className={`relative flex items-center justify-center w-11 h-9 rounded-md border overflow-hidden ${
-                          themeConfig.chipColor === 'silver'
-                            ? 'bg-gradient-to-tr from-slate-300 via-slate-100 to-slate-400 border-slate-500/70'
-                            : themeConfig.chipColor === 'bronze'
-                            ? 'bg-gradient-to-tr from-stone-400 via-amber-200 to-stone-500 border-stone-600/70'
-                            : 'bg-gradient-to-tr from-amber-400 via-amber-200 to-yellow-500 border-amber-600/60'
+                        className={`relative z-10 flex items-start transition-all duration-500 ${
+                          logoPlacement === 'top_left'
+                            ? 'justify-start pl-10'
+                            : logoPlacement === 'top_center'
+                            ? 'justify-center'
+                            : 'justify-end'
                         }`}
+                        style={{
+                          transformStyle: 'preserve-3d',
+                          transform: parallaxEnabled ? 'translateZ(40px) translateY(-2px)' : 'translateZ(0px)',
+                          filter:
+                            parallaxEnabled && !themeConfig.isLight
+                              ? 'drop-shadow(6px 12px 14px rgba(0,0,0,0.85))'
+                              : undefined,
+                        }}
                       >
-                        <div className="w-full h-full border-t border-b border-black/30 flex items-center justify-center">
-                          <div className="w-4 h-4 border border-black/40 rounded-sm flex items-center justify-center">
-                            <div className="w-2 h-2 border border-black/50 rounded-xs" />
-                          </div>
-                        </div>
-                      </div>
-
-                      <div
-                        className={`flex items-center ${
-                          themeConfig.isLight ? 'text-amber-700' : 'text-amber-300/90'
-                        }`}
-                        title="Contactless NFC Enabled"
-                      >
-                        <Radio className="h-5 w-5 transform -rotate-45" />
-                      </div>
-
-                      {/* Top-Left Logo Showcase */}
-                      {companyLogo && card.visibleFields.companyLogo !== false && logoPlacement === 'top_left' && (
-                        <div
-                          className={`rounded-xl bg-black/75 dark:bg-black/85 border border-white/25 backdrop-blur-md flex items-center justify-center shrink-0 shadow-xl ml-1 transition-all duration-300 hover:scale-105 ${logoSizeClasses.container}`}
-                          title={profile.workData?.company || profile.company}
-                          style={{
-                            boxShadow: `0 8px 20px -4px rgba(0,0,0,0.7), 0 0 16px -2px ${card.accentColor}35`,
-                          }}
-                        >
-                          <img
-                            src={companyLogo}
-                            alt="Company Logo"
-                            className={`${logoSizeClasses.img} object-contain rounded-sm`}
-                          />
-                        </div>
-                      )}
-                    </div>
-
-                    <div
-                      className="flex flex-col items-end gap-2"
-                      style={{
-                        transformStyle: 'preserve-3d',
-                        transform: parallaxEnabled ? 'translateZ(44px) translateY(-2px)' : 'translateZ(0px)',
-                        filter:
-                          parallaxEnabled && !themeConfig.isLight
-                            ? 'drop-shadow(6px 12px 14px rgba(0,0,0,0.85))'
-                            : undefined,
-                      }}
-                    >
-                      {/* Top-Right Logo Showcase (Default Prominent Luxury Emblem) */}
-                      {companyLogo && card.visibleFields.companyLogo !== false && logoPlacement === 'top_right' && (
                         <div
                           className={`rounded-xl bg-black/75 dark:bg-black/85 border border-white/25 backdrop-blur-md flex items-center justify-center shrink-0 shadow-2xl transition-all duration-300 hover:scale-105 ${logoSizeClasses.container}`}
                           title={profile.workData?.company || profile.company}
@@ -1765,25 +1734,8 @@ export const DigitalCardRenderer: React.FC<DigitalCardRendererProps> = ({
                             className={`${logoSizeClasses.img} object-contain rounded-sm`}
                           />
                         </div>
-                      )}
-
-                      <div className="flex items-center gap-1.5">
-                        <span
-                          className="text-[10px] uppercase tracking-wider font-bold px-2.5 py-0.5 rounded border shadow-sm"
-                          style={{
-                            backgroundColor: `${card.accentColor}30`,
-                            borderColor: card.accentColor,
-                            color: themeConfig.isLight ? '#1c1917' : '#ffffff',
-                          }}
-                        >
-                          {card.name}
-                        </span>
-                        <span className={`text-[10px] px-2 py-0.5 rounded border ${themeConfig.accentBg}`}>
-                          #{card.tag || 'Executive'}
-                        </span>
                       </div>
-                    </div>
-                  </div>
+                    )}
 
                   {/* Identity Circle & Time-Zone Status Bar */}
                   {livePresence.enabled && (
@@ -1805,9 +1757,8 @@ export const DigitalCardRenderer: React.FC<DigitalCardRendererProps> = ({
                           <span className={`relative inline-flex rounded-full h-2 w-2 ${presenceStyle.dot}`} />
                         </span>
                         <span
-                          className={`text-[11px] font-medium truncate ${
-                            themeConfig.isLight ? 'text-stone-900' : 'text-white'
-                          }`}
+                          className={`text-[11px] font-medium truncate ${themeConfig.isLight ? 'text-stone-900' : 'text-white'
+                            }`}
                         >
                           {ownerStatusText}
                         </span>
@@ -1816,11 +1767,10 @@ export const DigitalCardRenderer: React.FC<DigitalCardRendererProps> = ({
                       <div className="flex items-center gap-2 shrink-0">
                         {holderLocalTime && (
                           <span
-                            className={`flex items-center gap-1 text-[10px] px-2 py-0.5 rounded border ${
-                              themeConfig.isLight
-                                ? 'text-amber-900 bg-amber-500/15 border-amber-700/25 font-semibold'
-                                : 'text-amber-300/90 bg-white/5 border-white/10'
-                            }`}
+                            className={`flex items-center gap-1 text-[10px] px-2 py-0.5 rounded border ${themeConfig.isLight
+                              ? 'text-amber-900 bg-amber-500/15 border-amber-700/25 font-semibold'
+                              : 'text-amber-300/90 bg-white/5 border-white/10'
+                              }`}
                           >
                             <Clock className="h-2.5 w-2.5" />
                             <span>{holderLocalTime}</span>
@@ -1835,81 +1785,79 @@ export const DigitalCardRenderer: React.FC<DigitalCardRendererProps> = ({
                     activeContentLayout !== 'asymmetric_hero' &&
                     activeContentLayout !== 'magazine_masthead' &&
                     activeContentLayout !== 'swiss_grid' && (
-                    <div
-                      className={`relative z-20 my-3.5 flex transition-all duration-500 ${
-                        activeContentLayout === 'centered_monolith'
+                      <div
+                        className={`relative z-20 my-3.5 flex transition-all duration-500 ${activeContentLayout === 'centered_monolith'
                           ? 'flex-col items-center text-center gap-2.5'
                           : activeContentLayout === 'structured_ledger'
-                          ? 'flex-row-reverse items-center justify-between gap-4'
-                          : activeContentLayout === 'minimal_horizon'
-                          ? `items-center justify-between gap-3 py-2 px-3 rounded-xl border ${boxSurfaceClass}`
-                          : 'items-center gap-4'
-                      }`}
-                      style={{
-                        transformStyle: 'preserve-3d',
-                        transform: parallaxEnabled ? 'translateZ(48px) translateY(-3px)' : 'translateZ(0px)',
-                      }}
-                    >
-                      <div className="relative shrink-0" style={{ transformStyle: 'preserve-3d' }}>
-                        {renderFramedPortrait(
-                          `border-2 transition-all duration-500 ${
-                            activeContentLayout === 'centered_monolith'
-                              ? 'h-20 w-20 sm:h-22 sm:w-22 rounded-full shadow-lg'
-                              : 'h-16 w-16 sm:h-20 sm:w-20 rounded-2xl'
-                          }`,
-                          { borderColor: card.accentColor }
-                        )}
-
-                      </div>
-
-                      <div className="min-w-0 flex-1">
-                        <h3
-                          className={`text-xl sm:text-2xl font-bold tracking-tight truncate ${themeConfig.fontFamily}`}
-                        >
-                          {profile.name}
-                        </h3>
-                        {card.visibleFields.role && (
-                          <p className={`text-xs sm:text-sm font-semibold truncate ${themeConfig.accentText}`}>
-                            {profile.workData?.role || profile.role}
-                          </p>
-                        )}
-                        {(card.visibleFields.company || card.visibleFields.department) && (
-                          <div className="flex items-center gap-2 mt-0.5 min-w-0">
-                            {companyLogo && card.visibleFields.companyLogo !== false && logoPlacement === 'identity_row' && (
-                              <div
-                                className="h-7 w-7 rounded-lg bg-black/60 border border-white/20 p-1 flex items-center justify-center shrink-0 shadow-md backdrop-blur-xs"
-                                title={profile.workData?.company || profile.company}
-                              >
-                                <img
-                                  src={companyLogo}
-                                  alt="Logo"
-                                  className="h-full w-full object-contain"
-                                />
-                              </div>
+                            ? 'flex-row-reverse items-center justify-between gap-4'
+                            : activeContentLayout === 'minimal_horizon'
+                              ? `items-center justify-between gap-3 py-2 px-3 rounded-xl border ${boxSurfaceClass}`
+                              : 'items-center gap-4'
+                          }`}
+                        style={{
+                          transformStyle: 'preserve-3d',
+                          transform: parallaxEnabled ? 'translateZ(48px) translateY(-3px)' : 'translateZ(0px)',
+                        }}
+                      >
+                        {card.visibleFields.profileImage !== false && (
+                          <div className="relative shrink-0" style={{ transformStyle: 'preserve-3d' }}>
+                            {renderFramedPortrait(
+                              `border-2 transition-all duration-500 ${activeContentLayout === 'centered_monolith'
+                                ? 'h-20 w-20 sm:h-22 sm:w-22 rounded-full shadow-lg'
+                                : 'h-16 w-16 sm:h-20 sm:w-20 rounded-2xl'
+                              }`,
+                              { borderColor: card.accentColor }
                             )}
-                            <p className={`text-xs truncate ${themeConfig.subtleText}`}>
-                              {card.visibleFields.company ? profile.workData?.company || profile.company : ''}
-                              {card.visibleFields.department && profile.workData?.department
-                                ? card.visibleFields.company
-                                  ? ` · ${profile.workData.department}`
-                                  : profile.workData.department
-                                : ''}
-                            </p>
                           </div>
                         )}
-                        {card.visibleFields.location && profile.location && (
-                          <div
-                            className={`flex items-center gap-1 text-[11px] mt-0.5 ${themeConfig.subtleText} ${
-                              activeContentLayout === 'centered_monolith' ? 'justify-center' : ''
-                            }`}
+
+                        <div className="min-w-0 flex-1">
+                          <h3
+                            className={`text-xl sm:text-2xl font-bold tracking-tight truncate ${themeConfig.fontFamily}`}
                           >
-                            <MapPin className="h-3 w-3 shrink-0" />
-                            <span className="truncate">{profile.location}</span>
-                          </div>
-                        )}
+                            {profile.name}
+                          </h3>
+                          {card.visibleFields.role && (
+                            <p className={`text-xs sm:text-sm font-semibold truncate ${themeConfig.accentText}`}>
+                              {profile.workData?.role || profile.role}
+                            </p>
+                          )}
+                          {(card.visibleFields.company || card.visibleFields.department) && (
+                            <div className="flex items-center gap-2 mt-0.5 min-w-0">
+                              {companyLogo && card.visibleFields.companyLogo !== false && logoPlacement === 'identity_row' && (
+                                <div
+                                  className="h-7 w-7 rounded-lg bg-black/60 border border-white/20 p-1 flex items-center justify-center shrink-0 shadow-md backdrop-blur-xs"
+                                  title={profile.workData?.company || profile.company}
+                                >
+                                  <img
+                                    src={companyLogo}
+                                    alt="Logo"
+                                    className="h-full w-full object-contain"
+                                  />
+                                </div>
+                              )}
+                              <p className={`text-xs truncate ${themeConfig.subtleText}`}>
+                                {card.visibleFields.company ? profile.workData?.company || profile.company : ''}
+                                {card.visibleFields.department && profile.workData?.department
+                                  ? card.visibleFields.company
+                                    ? ` · ${profile.workData.department}`
+                                    : profile.workData.department
+                                  : ''}
+                              </p>
+                            </div>
+                          )}
+                          {card.visibleFields.location && profile.location && (
+                            <div
+                              className={`flex items-center gap-1 text-[11px] mt-0.5 ${themeConfig.subtleText} ${activeContentLayout === 'centered_monolith' ? 'justify-center' : ''
+                                }`}
+                            >
+                              <MapPin className="h-3 w-3 shrink-0" />
+                              <span className="truncate">{profile.location}</span>
+                            </div>
+                          )}
+                        </div>
                       </div>
-                    </div>
-                  )}
+                    )}
                 </>
               )}
 
@@ -1977,18 +1925,13 @@ export const DigitalCardRenderer: React.FC<DigitalCardRendererProps> = ({
                     </div>
                   </div>
 
-                  {/* Right Column (7 cols): Tagline, Bio (when !is3DSilhouetteStage) & Stacked Contact Coordinates */}
+                  {/* Right Column (7 cols): Stacked Contact Coordinates */}
                   <div className="col-span-7 border-l border-current/20 pl-3 sm:pl-4 flex flex-col justify-between space-y-2 min-w-0">
-                    {!is3DSilhouetteStage && (
-                      <div className="space-y-1 pb-2 border-b border-current/10">
+                    {!is3DSilhouetteStage && (card.customTagline || profile.headline) && (
+                      <div className="pb-2 border-b border-current/10">
                         <p className={`text-[11px] sm:text-xs italic leading-snug line-clamp-2 ${themeConfig.subtleText}`}>
                           "{card.customTagline || profile.headline}"
                         </p>
-                        {sharedBioText && (
-                          <p className="text-[10px] sm:text-[11px] leading-relaxed opacity-85 line-clamp-2">
-                            {sharedBioText}
-                          </p>
-                        )}
                       </div>
                     )}
 
@@ -2035,12 +1978,9 @@ export const DigitalCardRenderer: React.FC<DigitalCardRendererProps> = ({
                 <>
                   {/* Centered Editorial Bio & Tagline */}
                   <div className="relative z-10 py-2.5 border-t border-current/10 text-center space-y-1 max-w-md mx-auto">
-                    <p className={`text-xs italic leading-relaxed line-clamp-2 ${themeConfig.subtleText}`}>
-                      "{card.customTagline || profile.headline}"
-                    </p>
-                    {sharedBioText && (
-                      <p className="text-[11px] leading-relaxed opacity-85 line-clamp-2">
-                        {sharedBioText}
+                    {(card.customTagline || profile.headline) && (
+                      <p className={`text-xs italic leading-relaxed line-clamp-2 ${themeConfig.subtleText}`}>
+                        "{card.customTagline || profile.headline}"
                       </p>
                     )}
                   </div>
@@ -2083,12 +2023,9 @@ export const DigitalCardRenderer: React.FC<DigitalCardRendererProps> = ({
                 <>
                   {/* Framed Architectural Brief */}
                   <div className={`relative z-10 px-3 py-2 rounded-xl border space-y-1 ${boxSurfaceClass}`}>
-                    <p className={`text-xs italic leading-relaxed line-clamp-2 ${themeConfig.subtleText}`}>
-                      "{card.customTagline || profile.headline}"
-                    </p>
-                    {sharedBioText && (
-                      <p className="text-[11px] leading-relaxed opacity-85 line-clamp-2">
-                        {sharedBioText}
+                    {(card.customTagline || profile.headline) && (
+                      <p className={`text-xs italic leading-relaxed line-clamp-2 ${themeConfig.subtleText}`}>
+                        "{card.customTagline || profile.headline}"
                       </p>
                     )}
                   </div>
@@ -2110,9 +2047,8 @@ export const DigitalCardRenderer: React.FC<DigitalCardRendererProps> = ({
                             </div>
                           </div>
                         );
-                        const cellClass = `px-2.5 py-1.5 rounded-lg border transition ${pillSurfaceClass} ${
-                          item.fullWidth ? 'sm:col-span-2' : ''
-                        }`;
+                        const cellClass = `px-2.5 py-1.5 rounded-lg border transition ${pillSurfaceClass} ${item.fullWidth ? 'sm:col-span-2' : ''
+                          }`;
                         return item.href ? (
                           <a
                             key={item.key}
@@ -2213,9 +2149,8 @@ export const DigitalCardRenderer: React.FC<DigitalCardRendererProps> = ({
                                 <span className="truncate">{item.value}</span>
                               </>
                             );
-                            const itemClass = `flex items-center gap-1.5 truncate px-2 py-1 rounded-lg border text-[11px] ${pillSurfaceClass} ${
-                              item.fullWidth ? 'sm:col-span-2' : ''
-                            }`;
+                            const itemClass = `flex items-center gap-1.5 truncate px-2 py-1 rounded-lg border text-[11px] ${pillSurfaceClass} ${item.fullWidth ? 'sm:col-span-2' : ''
+                              }`;
                             return item.href ? (
                               <a
                                 key={item.key}
@@ -2249,19 +2184,16 @@ export const DigitalCardRenderer: React.FC<DigitalCardRendererProps> = ({
                   }}
                 >
                   {/* Accent Left-Rule Tagline Strip */}
-                  <div
-                    className="pl-3 py-1 border-l-2 space-y-0.5"
-                    style={{ borderColor: card.accentColor }}
-                  >
-                    <p className={`text-xs italic leading-snug line-clamp-1 ${themeConfig.subtleText}`}>
-                      "{card.customTagline || profile.headline}"
-                    </p>
-                    {sharedBioText && (
-                      <p className="text-[10px] leading-relaxed opacity-80 line-clamp-1">
-                        {sharedBioText}
+                  {(card.customTagline || profile.headline) && (
+                    <div
+                      className="pl-3 py-1 border-l-2"
+                      style={{ borderColor: card.accentColor }}
+                    >
+                      <p className={`text-xs italic leading-snug line-clamp-1 ${themeConfig.subtleText}`}>
+                        "{card.customTagline || profile.headline}"
                       </p>
-                    )}
-                  </div>
+                    </div>
+                  )}
 
                   {/* Sleek 3-Column Compact Coordinate Strip */}
                   {sharedCoordinateItems.length > 0 && (
@@ -2347,12 +2279,9 @@ export const DigitalCardRenderer: React.FC<DigitalCardRendererProps> = ({
 
                         </div>
                       )}
-                      <p className={`text-[11px] italic leading-relaxed line-clamp-3 ${themeConfig.subtleText}`}>
-                        "{card.customTagline || profile.headline}"
-                      </p>
-                      {sharedBioText && (
-                        <p className="text-[10px] leading-relaxed opacity-80 line-clamp-2">
-                          {sharedBioText}
+                      {(card.customTagline || profile.headline) && (
+                        <p className={`text-[11px] italic leading-relaxed line-clamp-3 ${themeConfig.subtleText}`}>
+                          "{card.customTagline || profile.headline}"
                         </p>
                       )}
                     </div>
@@ -2469,9 +2398,8 @@ export const DigitalCardRenderer: React.FC<DigitalCardRendererProps> = ({
                             </div>
                           </div>
                         );
-                        const cellClass = `p-2 hover:bg-current/5 transition block min-w-0 ${
-                          item.fullWidth ? 'col-span-2' : ''
-                        }`;
+                        const cellClass = `p-2 hover:bg-current/5 transition block min-w-0 ${item.fullWidth ? 'col-span-2' : ''
+                          }`;
                         return item.href ? (
                           <a
                             key={item.key}
@@ -2500,10 +2428,10 @@ export const DigitalCardRenderer: React.FC<DigitalCardRendererProps> = ({
                 </div>
               ) : (
                 <>
-                  {/* DEFAULT (executive_left): Tagline & Executive Bio Summary */}
-                  {((card.customTagline || profile.headline) || sharedBioText) && (
+                  {/* DEFAULT (executive_left): Tagline Only (Bios live on the back of the card) */}
+                  {(card.customTagline || profile.headline) && (
                     <div
-                      className="relative z-10 py-2 border-t border-current/10 space-y-1 transition-all duration-500"
+                      className="relative z-10 py-2 border-t border-current/10 transition-all duration-500"
                       style={{
                         transform: parallaxEnabled ? 'translateZ(20px)' : 'translateZ(0px)',
                         textShadow:
@@ -2512,16 +2440,9 @@ export const DigitalCardRenderer: React.FC<DigitalCardRendererProps> = ({
                             : undefined,
                       }}
                     >
-                      {(card.customTagline || profile.headline) && (
-                        <p className={`text-xs italic leading-relaxed line-clamp-2 ${themeConfig.subtleText}`}>
-                          "{card.customTagline || profile.headline}"
-                        </p>
-                      )}
-                      {sharedBioText && (
-                        <p className="text-[11px] leading-relaxed opacity-85 line-clamp-2">
-                          {sharedBioText}
-                        </p>
-                      )}
+                      <p className={`text-xs italic leading-relaxed line-clamp-2 ${themeConfig.subtleText}`}>
+                        "{card.customTagline || profile.headline}"
+                      </p>
                     </div>
                   )}
 
@@ -2540,15 +2461,13 @@ export const DigitalCardRenderer: React.FC<DigitalCardRendererProps> = ({
                             <span className="truncate">{item.value}</span>
                           </>
                         );
-                        const itemClass = `flex items-center gap-2 truncate ${
-                          item.fullWidth ? 'sm:col-span-2' : ''
-                        } ${
-                          parallaxEnabled
+                        const itemClass = `flex items-center gap-2 truncate ${item.fullWidth ? 'sm:col-span-2' : ''
+                          } ${parallaxEnabled
                             ? themeConfig.isLight
                               ? 'px-2.5 py-1.5 rounded-lg bg-white/80 border border-stone-900/15 text-stone-900 shadow-xs'
                               : 'px-2.5 py-1.5 rounded-lg bg-black/70 border border-white/15 shadow-[6px_12px_18px_rgba(0,0,0,0.8)]'
                             : ''
-                        }`;
+                          }`;
 
                         return item.href ? (
                           <a
@@ -2605,109 +2524,171 @@ export const DigitalCardRenderer: React.FC<DigitalCardRendererProps> = ({
                 </div>
               )}
 
-              {/* Card Footer: Serial Code, Story Deck Switch & Flip Hint (+16px Z) */}
-              <div
-                className="relative z-10 mt-4 pt-3 border-t border-current/10 flex items-center justify-between text-[10px] opacity-80 transition-all duration-500"
-                style={{
-                  transform: parallaxEnabled ? 'translateZ(16px)' : 'translateZ(0px)',
-                }}
-              >
-                <span>YC-CARD-{card.id.slice(-6).toUpperCase()}</span>
-                <div className="flex items-center gap-3">
+              {/* Bottom-Right Logo Placement Option */}
+              {companyLogo && card.visibleFields.companyLogo !== false && logoPlacement === 'bottom_right' && (
+                <div
+                  className="relative z-10 mt-3 flex justify-end transition-all duration-500"
+                  style={{
+                    transform: parallaxEnabled ? 'translateZ(26px)' : 'translateZ(0px)',
+                  }}
+                >
+                  <div
+                    className={`rounded-xl bg-black/75 dark:bg-black/85 border border-white/25 backdrop-blur-md flex items-center justify-center shrink-0 shadow-2xl transition-all duration-300 hover:scale-105 ${logoSizeClasses.container}`}
+                    title={profile.workData?.company || profile.company}
+                    style={{
+                      boxShadow: `0 8px 20px -4px rgba(0,0,0,0.7), 0 0 16px -2px ${card.accentColor}35`,
+                    }}
+                  >
+                    <img
+                      src={companyLogo}
+                      alt="Company Logo"
+                      className={`${logoSizeClasses.img} object-contain rounded-sm`}
+                    />
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* ---------------- BACK FACE (Bios & QR Code) ---------------- */}
+            <div
+              className={`relative p-6 sm:p-7 flex flex-col justify-between h-full ${cardFontClass}`}
+              style={{
+                backfaceVisibility: 'hidden',
+                WebkitBackfaceVisibility: 'hidden',
+                transformStyle: 'preserve-3d',
+                transform: 'rotateY(180deg)',
+                display: isFlipped ? 'flex' : 'none',
+              }}
+            >
+              {/* Tactile Material Surface Overlay */}
+              {renderMaterialOverlay(card.materialFinish)}
+
+              {/* Back Top Bar: Identity Title & Corner Flip Icon */}
+              <div className="relative z-10 flex items-center justify-between gap-2 pb-3 border-b border-current/15">
+                <div className="min-w-0">
+                  <div className="text-[10px] font-mono uppercase tracking-wider opacity-70">
+                    Biography & Quick Scan
+                  </div>
+                  <h4 className={`text-base font-bold truncate ${themeConfig.fontFamily}`}>
+                    {profile.name}
+                  </h4>
+                </div>
+                {interactive && (
                   <button
                     type="button"
                     onClick={(e) => {
                       e.stopPropagation();
-                      setLayoutMode('story_deck');
+                      setIsFlipped(false);
                     }}
-                    className={`flex items-center gap-1 hover:underline font-semibold ${
-                      themeConfig.isLight ? 'text-amber-800' : 'text-amber-300'
+                    className={`h-8 w-8 rounded-lg border flex items-center justify-center shadow-md transition hover:scale-105 shrink-0 ${
+                      themeConfig.isLight
+                        ? 'bg-white/90 hover:bg-stone-900 hover:text-white border-stone-900/20 text-stone-900'
+                        : 'bg-black/75 hover:bg-indigo-600 border-white/25 text-white'
                     }`}
+                    title="Turn card back to front"
                   >
-                    <Layers className="h-3 w-3" />
-                    <span>3-Slide Story</span>
+                    <RotateCcw className="h-3.5 w-3.5" />
                   </button>
-                  {!recipientMode && (
-                    <span className="flex items-center gap-1">
-                      <span>Tap to Flip</span>
-                      <ArrowRightLeft className="h-3 w-3" />
-                    </span>
-                  )}
-                </div>
+                )}
               </div>
-            </div>
 
-            {/* ---------------- BACK FACE (Owner Only - Never Accessible to Recipients) ---------------- */}
-            {!recipientMode && (
+              {/* Middle Section: Bios + QR Code */}
               <div
-                className={`relative p-6 sm:p-7 flex flex-col justify-between h-full ${cardFontClass}`}
-                style={{
-                  backfaceVisibility: 'hidden',
-                  WebkitBackfaceVisibility: 'hidden',
-                  transformStyle: 'preserve-3d',
-                  transform: 'rotateY(180deg)',
-                  display: isFlipped ? 'flex' : 'none',
-                }}
-              >
-              {/* Tactile Material Surface Overlay */}
-              {renderMaterialOverlay(card.materialFinish)}
-
-              {/* Magnetic Stripe Graphic */}
-              <div className="absolute top-6 inset-x-0 h-10 bg-gradient-to-r from-stone-900 via-black to-stone-900 border-y border-white/10" />
-
-              <div
-                className="relative z-10 mt-12 flex flex-col items-center justify-center space-y-3 transition-all duration-500"
+                className="relative z-10 my-4 grid grid-cols-1 sm:grid-cols-12 gap-4 items-center transition-all duration-500"
                 style={{
                   transformStyle: 'preserve-3d',
-                  transform: parallaxEnabled ? 'translateZ(46px)' : 'translateZ(0px)',
+                  transform: parallaxEnabled ? 'translateZ(36px)' : 'translateZ(0px)',
                 }}
               >
-                {/* Embedded High-Resolution Dynamic QR Code Popping Out of Plane */}
-                <div
-                  className="p-3 bg-white rounded-2xl border-4 border-slate-900/40"
-                  style={{
-                    boxShadow:
-                      parallaxEnabled && !themeConfig.isLight
-                        ? '10px 22px 32px rgba(0,0,0,0.92), 0 0 20px rgba(255,255,255,0.15)'
-                        : undefined,
-                  }}
-                >
-                  {qrDataUrl ? (
-                    <img src={qrDataUrl} alt="Card QR" className="h-36 w-36 sm:h-40 sm:w-40" />
-                  ) : (
-                    <div className="h-36 w-36 bg-slate-200 animate-pulse rounded-lg" />
+                {/* Bios Column (Executive Bio & Personal Bio) */}
+                <div className="sm:col-span-7 space-y-2.5 text-left">
+                  {(card.customTagline || profile.headline) && (
+                    <div className={`p-2.5 rounded-xl border ${boxSurfaceClass}`}>
+                      <div className="text-[9px] font-mono uppercase tracking-wider opacity-65 mb-0.5">
+                        Headline
+                      </div>
+                      <p className={`text-xs italic leading-snug ${themeConfig.subtleText}`}>
+                        "{card.customTagline || profile.headline}"
+                      </p>
+                    </div>
+                  )}
+
+                  {workBioPart && (
+                    <div className={`p-3 rounded-xl border space-y-1 ${boxSurfaceClass}`}>
+                      <div className="text-[9px] font-mono uppercase tracking-wider opacity-70">
+                        Professional Bio
+                      </div>
+                      <p className="text-xs leading-relaxed opacity-95">
+                        {workBioPart}
+                      </p>
+                    </div>
+                  )}
+
+                  {personalBioPart && personalBioPart !== workBioPart && (
+                    <div className={`p-3 rounded-xl border space-y-1 ${boxSurfaceClass}`}>
+                      <div className="text-[9px] font-mono uppercase tracking-wider opacity-70">
+                        Personal Bio
+                      </div>
+                      <p className="text-xs leading-relaxed opacity-95">
+                        {personalBioPart}
+                      </p>
+                    </div>
+                  )}
+
+                  {!workBioPart && !personalBioPart && !(card.customTagline || profile.headline) && (
+                    <div className={`p-3 rounded-xl border ${boxSurfaceClass}`}>
+                      <div className="text-[9px] font-mono uppercase tracking-wider opacity-70 mb-1">
+                        About {profile.name}
+                      </div>
+                      <p className="text-xs leading-relaxed opacity-85">
+                        {[
+                          card.visibleFields.role ? profile.workData?.role || profile.role : '',
+                          card.visibleFields.company ? profile.workData?.company || profile.company : '',
+                          card.visibleFields.location ? profile.location : '',
+                        ]
+                          .filter(Boolean)
+                          .join(' · ') || 'Active YouConnect Digital Identity'}
+                      </p>
+                    </div>
                   )}
                 </div>
 
-                <div className="text-center">
-                  <div className="text-xs font-bold tracking-wider uppercase">
-                    Scan with any smartphone camera
+                {/* QR Code & Link Column */}
+                <div className="sm:col-span-5 flex flex-col items-center justify-center space-y-2">
+                  <div className="p-2.5 bg-white rounded-2xl border-2 border-slate-900/30 shadow-lg">
+                    {qrDataUrl ? (
+                      <img src={qrDataUrl} alt="Card QR" className="h-32 w-32 sm:h-36 sm:w-36" />
+                    ) : (
+                      <div className="h-32 w-32 bg-slate-200 animate-pulse rounded-lg" />
+                    )}
                   </div>
-                  <p className={`text-[11px] mt-0.5 ${themeConfig.subtleText}`}>
-                    Instantly imports vCard 3.0 contact details without downloading an app.
-                  </p>
-                </div>
-
-                {/* Vanity Web Link */}
-                <div
-                  className={`flex items-center gap-2 px-3 py-1 rounded-full border text-[11px] shadow-md ${pillSurfaceClass}`}
-                >
-                  <Globe className={`h-3 w-3 ${themeConfig.isLight ? 'text-indigo-700' : 'text-indigo-400'}`} />
-                  <span>{getCardDisplayUrl(card)}</span>
+                  <div
+                    className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[10px] shadow-sm max-w-full ${pillSurfaceClass}`}
+                  >
+                    <Globe className={`h-3 w-3 shrink-0 ${themeConfig.isLight ? 'text-indigo-700' : 'text-indigo-400'}`} />
+                    <span className="truncate">{getCardDisplayUrl(card)}</span>
+                  </div>
                 </div>
               </div>
 
               {/* Back Card Footer */}
-              <div className="relative z-10 pt-3 border-t border-current/10 flex items-center justify-between text-[10px] opacity-70">
+              <div className="relative z-10 pt-3 border-t border-current/10 flex items-center justify-between text-[10px] opacity-75">
                 <span className="flex items-center gap-1">
-                  <Radio className="h-3 w-3" /> NFC Contactless Active
+                  <Radio className="h-3 w-3" /> NFC & QR Contactless Active
                 </span>
-                <span className="flex items-center gap-1">
-                  <ArrowRightLeft className="h-3 w-3" /> Tap to view front
-                </span>
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setIsFlipped(false);
+                  }}
+                  className="flex items-center gap-1 hover:underline font-semibold"
+                >
+                  <RotateCcw className="h-3 w-3" />
+                  <span>Front of Card</span>
+                </button>
               </div>
-              </div>
-            )}
+            </div>
           </div>
         </div>
       )}
@@ -2730,9 +2711,8 @@ export const DigitalCardRenderer: React.FC<DigitalCardRendererProps> = ({
             }
             touchStartXRef.current = null;
           }}
-          className={`relative w-full mx-auto transition-all duration-500 ${
-            parallaxEnabled ? 'py-4 px-2 sm:px-4' : ''
-          }`}
+          className={`relative w-full mx-auto transition-all duration-500 ${parallaxEnabled ? 'py-4 px-2 sm:px-4' : ''
+            }`}
           style={{ perspective: '1100px' }}
         >
           {/* IMPORTANT: No overflow-hidden on this preserve-3d container so child Z-planes pop out in 3D space */}
@@ -2772,34 +2752,31 @@ export const DigitalCardRenderer: React.FC<DigitalCardRendererProps> = ({
                       className="text-left group focus:outline-none"
                     >
                       <div
-                        className={`h-1.5 w-full rounded-full overflow-hidden mb-1 ${
-                          themeConfig.isLight ? 'bg-stone-900/15' : 'bg-white/15'
-                        }`}
+                        className={`h-1.5 w-full rounded-full overflow-hidden mb-1 ${themeConfig.isLight ? 'bg-stone-900/15' : 'bg-white/15'
+                          }`}
                       >
                         <div
-                          className={`h-full rounded-full transition-all duration-300 ${
-                            isActive
-                              ? themeConfig.isLight
-                                ? 'w-full bg-amber-600'
-                                : 'w-full bg-amber-400'
-                              : storySlide > s.idx
+                          className={`h-full rounded-full transition-all duration-300 ${isActive
+                            ? themeConfig.isLight
+                              ? 'w-full bg-amber-600'
+                              : 'w-full bg-amber-400'
+                            : storySlide > s.idx
                               ? themeConfig.isLight
                                 ? 'w-full bg-stone-900/45'
                                 : 'w-full bg-white/50'
                               : 'w-0'
-                          }`}
+                            }`}
                         />
                       </div>
                       <span
-                        className={`text-[10px] tracking-wider uppercase block truncate ${
-                          isActive
-                            ? themeConfig.isLight
-                              ? 'text-stone-950 font-bold'
-                              : 'text-white font-bold'
-                            : themeConfig.isLight
+                        className={`text-[10px] tracking-wider uppercase block truncate ${isActive
+                          ? themeConfig.isLight
+                            ? 'text-stone-950 font-bold'
+                            : 'text-white font-bold'
+                          : themeConfig.isLight
                             ? 'text-stone-700/80 group-hover:text-stone-950'
                             : 'text-white/60 group-hover:text-white/90'
-                        }`}
+                          }`}
                       >
                         {s.label}
                       </span>
@@ -2838,9 +2815,8 @@ export const DigitalCardRenderer: React.FC<DigitalCardRendererProps> = ({
                     }}
                   >
                     <div
-                      className={`group/portrait relative shrink-0 w-24 h-28 flex items-end justify-center -mb-0.5 overflow-hidden ${
-                        onOpenImageHub && !recipientMode ? 'cursor-pointer hover:opacity-95' : ''
-                      }`}
+                      className={`group/portrait relative shrink-0 w-24 h-28 flex items-end justify-center -mb-0.5 overflow-hidden ${onOpenImageHub && !recipientMode ? 'cursor-pointer hover:opacity-95' : ''
+                        }`}
                       title={onOpenImageHub && !recipientMode ? `Click to open Photo Hub · ${profile.name}` : profile.name}
                       onClick={(e) => {
                         if (onOpenImageHub && !recipientMode) {
@@ -2876,15 +2852,7 @@ export const DigitalCardRenderer: React.FC<DigitalCardRendererProps> = ({
                       className="min-w-0 flex-1 pb-3.5"
                       style={{ textShadow: '0 4px 14px rgba(0,0,0,0.95)' }}
                     >
-                      <div className="flex items-center gap-2">
-                        <span className="text-[10px] uppercase tracking-widest px-2 py-0.5 rounded bg-black/75 border border-white/20 text-white shadow">
-                          {card.name}
-                        </span>
-                        <span className="text-[9px] px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-400/40">
-                          3D Spatial Stage
-                        </span>
-                      </div>
-                      <h3 className={`text-xl sm:text-2xl font-bold mt-1 text-white truncate ${themeConfig.fontFamily}`}>
+                      <h3 className={`text-xl sm:text-2xl font-bold text-white truncate ${themeConfig.fontFamily}`}>
                         {profile.name}
                       </h3>
                       {(card.visibleFields.role || card.visibleFields.company || card.visibleFields.department) && (
@@ -2922,17 +2890,14 @@ export const DigitalCardRenderer: React.FC<DigitalCardRendererProps> = ({
                     })}
                   </div>
                   <div className="min-w-0 max-w-full">
-                    <div className="inline-flex items-center gap-2 justify-center">
-                      <span className={`text-[10px] uppercase tracking-widest px-2.5 py-0.5 rounded-full border font-semibold ${themeConfig.accentBg}`}>
-                        {card.name}
-                      </span>
-                      {companyLogo && card.visibleFields.companyLogo !== false && (
+                    {companyLogo && card.visibleFields.companyLogo !== false && (
+                      <div className="inline-flex items-center justify-center mb-1">
                         <div className="px-2 py-0.5 rounded-md bg-black/60 border border-white/20 backdrop-blur-xs flex items-center justify-center">
                           <img src={companyLogo} alt="Logo" className="h-6 max-w-[85px] object-contain rounded" />
                         </div>
-                      )}
-                    </div>
-                    <h3 className={`text-xl sm:text-2xl font-bold mt-1 truncate ${themeConfig.fontFamily}`}>
+                      </div>
+                    )}
+                    <h3 className={`text-xl sm:text-2xl font-bold truncate ${themeConfig.fontFamily}`}>
                       {profile.name}
                     </h3>
                     {(card.visibleFields.role || card.visibleFields.company || card.visibleFields.department) && (
@@ -2969,22 +2934,16 @@ export const DigitalCardRenderer: React.FC<DigitalCardRendererProps> = ({
                     })}
                   </div>
                   <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2">
-                      <span
-                        className={`text-[10px] uppercase tracking-widest px-2 py-0.5 rounded border font-semibold ${themeConfig.accentBg}`}
-                      >
-                        {card.name}
-                      </span>
-                      {companyLogo && card.visibleFields.companyLogo !== false && (
+                    {companyLogo && card.visibleFields.companyLogo !== false && (
+                      <div className="flex items-center gap-2 mb-1">
                         <div className="px-2 py-0.5 rounded-md bg-black/60 border border-white/20 backdrop-blur-xs flex items-center justify-center">
                           <img src={companyLogo} alt="Logo" className="h-6 max-w-[85px] object-contain rounded" />
                         </div>
-                      )}
-                    </div>
+                      </div>
+                    )}
                     <h3
-                      className={`${
-                        activeContentLayout === 'asymmetric_hero' ? 'text-2xl sm:text-3xl font-extrabold' : 'text-xl sm:text-2xl font-bold'
-                      } mt-1 truncate ${themeConfig.fontFamily}`}
+                      className={`${activeContentLayout === 'asymmetric_hero' ? 'text-2xl sm:text-3xl font-extrabold' : 'text-xl sm:text-2xl font-bold'
+                        } truncate ${themeConfig.fontFamily}`}
                     >
                       {profile.name}
                     </h3>
@@ -3040,9 +2999,6 @@ export const DigitalCardRenderer: React.FC<DigitalCardRendererProps> = ({
                       )}
                     </div>
                   </div>
-                  <span className={`text-[10px] uppercase tracking-widest px-2 py-0.5 rounded border font-semibold shrink-0 ${themeConfig.accentBg}`}>
-                    {card.name}
-                  </span>
                 </div>
               ) : activeContentLayout === 'magazine_masthead' ? (
                 /* Layout 7: Editorial Masthead Header */
@@ -3054,10 +3010,6 @@ export const DigitalCardRenderer: React.FC<DigitalCardRendererProps> = ({
                     borderColor: `${card.accentColor}80`,
                   }}
                 >
-                  <div className={`flex items-center justify-between text-[10px] uppercase tracking-widest ${themeConfig.subtleText}`}>
-                    <span>{card.name} · EDITORIAL ISSUE</span>
-                    {card.visibleFields.location && profile.location && <span>{profile.location}</span>}
-                  </div>
                   <div className="flex items-center gap-3.5">
                     <div className="relative shrink-0">
                       {renderFramedPortrait('h-16 w-16 rounded-xl border-2', {
@@ -3078,6 +3030,11 @@ export const DigitalCardRenderer: React.FC<DigitalCardRendererProps> = ({
                             .join(' — ')}
                         </p>
                       )}
+                      {card.visibleFields.location && profile.location && (
+                        <p className={`text-[11px] truncate mt-0.5 ${themeConfig.subtleText}`}>
+                          {profile.location}
+                        </p>
+                      )}
                     </div>
                   </div>
                 </div>
@@ -3091,19 +3048,14 @@ export const DigitalCardRenderer: React.FC<DigitalCardRendererProps> = ({
                   }}
                 >
                   <div
-                    className={`col-span-4 sm:col-span-3 p-2 border-r flex items-center justify-center ${
-                      themeConfig.isLight ? 'bg-stone-900/5 border-stone-900/15' : 'bg-black/40 border-white/20'
-                    }`}
+                    className={`col-span-4 sm:col-span-3 p-2 border-r flex items-center justify-center ${themeConfig.isLight ? 'bg-stone-900/5 border-stone-900/15' : 'bg-black/40 border-white/20'
+                      }`}
                   >
                     {renderFramedPortrait('h-16 w-16 rounded-lg border', {
                       borderColor: card.accentColor,
                     })}
                   </div>
-                  <div className="col-span-8 sm:col-span-9 p-2.5 flex flex-col justify-between">
-                    <div className={`flex items-center justify-between text-[9px] uppercase tracking-widest font-semibold ${themeConfig.accentText}`}>
-                      <span>01 / IDENTITY</span>
-                      <span>{card.name}</span>
-                    </div>
+                  <div className="col-span-8 sm:col-span-9 p-2.5 flex flex-col justify-center">
                     <div>
                       <h3 className={`text-lg sm:text-xl font-bold truncate ${themeConfig.fontFamily}`}>
                         {profile.name}
@@ -3164,19 +3116,14 @@ export const DigitalCardRenderer: React.FC<DigitalCardRendererProps> = ({
                           : undefined,
                     }}
                   >
-                    <div className="flex items-center gap-2">
-                      <span
-                        className={`text-[10px] uppercase tracking-widest px-2 py-0.5 rounded border font-semibold shadow-xs ${themeConfig.accentBg}`}
-                      >
-                        {card.name}
-                      </span>
-                      {companyLogo && card.visibleFields.companyLogo !== false && (
+                    {companyLogo && card.visibleFields.companyLogo !== false && (
+                      <div className="flex items-center gap-2 mb-1">
                         <div className="px-2 py-0.5 rounded-md bg-black/60 border border-white/20 backdrop-blur-xs flex items-center justify-center">
                           <img src={companyLogo} alt="Logo" className="h-6 max-w-[85px] object-contain rounded" />
                         </div>
-                      )}
-                    </div>
-                    <h3 className={`text-xl sm:text-2xl font-bold mt-1 truncate ${themeConfig.fontFamily}`}>
+                      </div>
+                    )}
+                    <h3 className={`text-xl sm:text-2xl font-bold truncate ${themeConfig.fontFamily}`}>
                       {profile.name}
                     </h3>
                     {(card.visibleFields.role || card.visibleFields.company || card.visibleFields.department) && (
@@ -3215,17 +3162,15 @@ export const DigitalCardRenderer: React.FC<DigitalCardRendererProps> = ({
                   <div className="flex items-center gap-2 min-w-0">
                     <span className={`h-2 w-2 rounded-full animate-pulse shrink-0 ${presenceStyle.dot}`} />
                     <span
-                      className={`text-xs font-medium truncate ${
-                        themeConfig.isLight ? 'text-stone-900' : 'text-white'
-                      }`}
+                      className={`text-xs font-medium truncate ${themeConfig.isLight ? 'text-stone-900' : 'text-white'
+                        }`}
                     >
                       {ownerStatusText}
                     </span>
                   </div>
                   <span
-                    className={`text-[10px] shrink-0 font-semibold ${
-                      themeConfig.isLight ? 'text-amber-800' : 'text-amber-300'
-                    }`}
+                    className={`text-[10px] shrink-0 font-semibold ${themeConfig.isLight ? 'text-amber-800' : 'text-amber-300'
+                      }`}
                   >
                     {holderLocalTime}
                   </span>
@@ -3273,9 +3218,8 @@ export const DigitalCardRenderer: React.FC<DigitalCardRendererProps> = ({
                         >
                           <div className="flex items-center gap-2 min-w-0">
                             <span
-                              className={`text-[9px] font-semibold shrink-0 ${
-                                themeConfig.isLight ? 'text-amber-800' : 'text-amber-300/90'
-                              }`}
+                              className={`text-[9px] font-semibold shrink-0 ${themeConfig.isLight ? 'text-amber-800' : 'text-amber-300/90'
+                                }`}
                             >
                               0{idx + 2}
                             </span>
@@ -3308,11 +3252,10 @@ export const DigitalCardRenderer: React.FC<DigitalCardRendererProps> = ({
                     </div>
                   ) : (
                     <div
-                      className={`grid ${
-                        activeContentLayout === 'minimal_horizon'
-                          ? 'grid-cols-1 gap-1.5'
-                          : 'grid-cols-1 sm:grid-cols-2 gap-1.5'
-                      } text-[11px] transition-all duration-500`}
+                      className={`grid ${activeContentLayout === 'minimal_horizon'
+                        ? 'grid-cols-1 gap-1.5'
+                        : 'grid-cols-1 sm:grid-cols-2 gap-1.5'
+                        } text-[11px] transition-all duration-500`}
                       style={{
                         transform: parallaxEnabled ? 'translateZ(36px)' : 'translateZ(0px)',
                       }}
@@ -3325,9 +3268,8 @@ export const DigitalCardRenderer: React.FC<DigitalCardRendererProps> = ({
                             target={item.href.startsWith('http') ? '_blank' : undefined}
                             rel={item.href.startsWith('http') ? 'noopener noreferrer' : undefined}
                             onClick={(e) => e.stopPropagation()}
-                            className={`flex items-center gap-2 px-2.5 py-1.5 rounded-lg border truncate transition ${pillSurfaceClass} ${
-                              item.fullWidth && activeContentLayout !== 'minimal_horizon' ? 'sm:col-span-2' : ''
-                            }`}
+                            className={`flex items-center gap-2 px-2.5 py-1.5 rounded-lg border truncate transition ${pillSurfaceClass} ${item.fullWidth && activeContentLayout !== 'minimal_horizon' ? 'sm:col-span-2' : ''
+                              }`}
                             title={`${item.label}: ${item.value}`}
                           >
                             {item.icon}
@@ -3336,9 +3278,8 @@ export const DigitalCardRenderer: React.FC<DigitalCardRendererProps> = ({
                         ) : (
                           <div
                             key={item.key}
-                            className={`flex items-center gap-2 px-2.5 py-1.5 rounded-lg border truncate ${pillSurfaceClass} ${
-                              item.fullWidth && activeContentLayout !== 'minimal_horizon' ? 'sm:col-span-2' : ''
-                            }`}
+                            className={`flex items-center gap-2 px-2.5 py-1.5 rounded-lg border truncate ${pillSurfaceClass} ${item.fullWidth && activeContentLayout !== 'minimal_horizon' ? 'sm:col-span-2' : ''
+                              }`}
                             title={`${item.label}: ${item.value}`}
                           >
                             {item.icon}
@@ -3384,9 +3325,8 @@ export const DigitalCardRenderer: React.FC<DigitalCardRendererProps> = ({
                         }}
                       >
                         <div
-                          className={`text-sm font-black leading-none ${
-                            themeConfig.isLight ? 'text-emerald-700' : 'text-emerald-400'
-                          }`}
+                          className={`text-sm font-black leading-none ${themeConfig.isLight ? 'text-emerald-700' : 'text-emerald-400'
+                            }`}
                         >
                           {storySpotlight.metricValue}
                         </div>
@@ -3414,16 +3354,14 @@ export const DigitalCardRenderer: React.FC<DigitalCardRendererProps> = ({
                       </p>
                     )}
                     <h4
-                      className={`text-sm sm:text-base font-bold leading-snug ${
-                        themeConfig.isLight ? 'text-stone-900' : 'text-white'
-                      }`}
+                      className={`text-sm sm:text-base font-bold leading-snug ${themeConfig.isLight ? 'text-stone-900' : 'text-white'
+                        }`}
                     >
                       {storySpotlight.title}
                     </h4>
                     <p
-                      className={`text-xs leading-relaxed ${
-                        themeConfig.isLight ? 'text-stone-700' : 'text-slate-300'
-                      }`}
+                      className={`text-xs leading-relaxed ${themeConfig.isLight ? 'text-stone-700' : 'text-slate-300'
+                        }`}
                     >
                       {sharedBioText || storySpotlight.subtitle}
                     </p>
@@ -3447,9 +3385,8 @@ export const DigitalCardRenderer: React.FC<DigitalCardRendererProps> = ({
                         className={`flex items-center gap-1.5 py-2 px-3 rounded-xl border text-xs font-semibold transition ${pillSurfaceClass}`}
                       >
                         <Play
-                          className={`h-3.5 w-3.5 fill-current ${
-                            themeConfig.isLight ? 'text-amber-700' : 'text-amber-300'
-                          }`}
+                          className={`h-3.5 w-3.5 fill-current ${themeConfig.isLight ? 'text-amber-700' : 'text-amber-300'
+                            }`}
                         />
                         <span>{card.videoTitle || 'Watch Video Pitch'}</span>
                       </button>
@@ -3467,9 +3404,9 @@ export const DigitalCardRenderer: React.FC<DigitalCardRendererProps> = ({
               const filledEducation = (profile.education || []).filter((edu) =>
                 Boolean(
                   edu.institution?.trim() ||
-                    edu.degree?.trim() ||
-                    edu.year?.trim() ||
-                    edu.honors?.trim()
+                  edu.degree?.trim() ||
+                  edu.year?.trim() ||
+                  edu.honors?.trim()
                 )
               );
               const filledPortfolio = (profile.portfolio || []).filter((art) => {
@@ -3480,10 +3417,10 @@ export const DigitalCardRenderer: React.FC<DigitalCardRendererProps> = ({
                 if (isUntouchedDefault) return false;
                 return Boolean(
                   art.title?.trim() ||
-                    art.mediumOrRole?.trim() ||
-                    (art as any).roleOrMedium?.trim() ||
-                    art.imageUrl?.trim() ||
-                    art.description?.trim()
+                  art.mediumOrRole?.trim() ||
+                  (art as any).roleOrMedium?.trim() ||
+                  art.imageUrl?.trim() ||
+                  art.description?.trim()
                 );
               });
 
@@ -3498,8 +3435,8 @@ export const DigitalCardRenderer: React.FC<DigitalCardRendererProps> = ({
                 activeClass: string;
                 icon: React.ReactNode;
               }> = [
-                ...(showPassions
-                  ? [
+                  ...(showPassions
+                    ? [
                       {
                         id: 'passions' as const,
                         label: 'Passions',
@@ -3508,9 +3445,9 @@ export const DigitalCardRenderer: React.FC<DigitalCardRendererProps> = ({
                         icon: <Trophy className="h-3 w-3 shrink-0" />,
                       },
                     ]
-                  : []),
-                ...(showEducation
-                  ? [
+                    : []),
+                  ...(showEducation
+                    ? [
                       {
                         id: 'education' as const,
                         label: 'Education',
@@ -3519,9 +3456,9 @@ export const DigitalCardRenderer: React.FC<DigitalCardRendererProps> = ({
                         icon: <GraduationCap className="h-3 w-3 shrink-0" />,
                       },
                     ]
-                  : []),
-                ...(showPortfolio
-                  ? [
+                    : []),
+                  ...(showPortfolio
+                    ? [
                       {
                         id: 'portfolio' as const,
                         label: 'Portfolio',
@@ -3530,8 +3467,8 @@ export const DigitalCardRenderer: React.FC<DigitalCardRendererProps> = ({
                         icon: <Palette className="h-3 w-3 shrink-0" />,
                       },
                     ]
-                  : []),
-              ];
+                    : []),
+                ];
 
               const activeSlide3Tab = availableSlide3Tabs.some((t) => t.id === slide3Tab)
                 ? slide3Tab
@@ -3546,26 +3483,24 @@ export const DigitalCardRenderer: React.FC<DigitalCardRendererProps> = ({
                   {availableSlide3Tabs.length > 0 && (
                     <div className="space-y-2.5">
                       <div
-                        className={`grid gap-1.5 p-1 rounded-xl border backdrop-blur-md ${boxSurfaceClass} ${
-                          availableSlide3Tabs.length === 1
-                            ? 'grid-cols-1'
-                            : availableSlide3Tabs.length === 2
+                        className={`grid gap-1.5 p-1 rounded-xl border backdrop-blur-md ${boxSurfaceClass} ${availableSlide3Tabs.length === 1
+                          ? 'grid-cols-1'
+                          : availableSlide3Tabs.length === 2
                             ? 'grid-cols-2'
                             : 'grid-cols-3'
-                        }`}
+                          }`}
                       >
                         {availableSlide3Tabs.map((tab) => (
                           <button
                             key={tab.id}
                             type="button"
                             onClick={() => setSlide3Tab(tab.id)}
-                            className={`flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-lg text-[11px] font-semibold transition ${
-                              activeSlide3Tab === tab.id
-                                ? tab.activeClass
-                                : themeConfig.isLight
+                            className={`flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-lg text-[11px] font-semibold transition ${activeSlide3Tab === tab.id
+                              ? tab.activeClass
+                              : themeConfig.isLight
                                 ? 'text-stone-600 hover:text-stone-900 hover:bg-stone-900/5'
                                 : 'text-slate-300 hover:text-white hover:bg-white/5'
-                            }`}
+                              }`}
                           >
                             {tab.icon}
                             <span className="truncate">{tab.label}</span>
@@ -3585,12 +3520,12 @@ export const DigitalCardRenderer: React.FC<DigitalCardRendererProps> = ({
                                     ? 'bg-emerald-500/15 text-emerald-800 border-emerald-600/35'
                                     : 'bg-emerald-500/20 text-emerald-300 border-emerald-400/40'
                                   : item.category === 'hobby'
-                                  ? themeConfig.isLight
-                                    ? 'bg-sky-500/15 text-sky-800 border-sky-600/35'
-                                    : 'bg-cyan-500/20 text-cyan-300 border-cyan-400/40'
-                                  : themeConfig.isLight
-                                  ? 'bg-amber-500/15 text-amber-800 border-amber-600/35'
-                                  : 'bg-amber-500/20 text-amber-300 border-amber-400/40';
+                                    ? themeConfig.isLight
+                                      ? 'bg-sky-500/15 text-sky-800 border-sky-600/35'
+                                      : 'bg-cyan-500/20 text-cyan-300 border-cyan-400/40'
+                                    : themeConfig.isLight
+                                      ? 'bg-amber-500/15 text-amber-800 border-amber-600/35'
+                                      : 'bg-amber-500/20 text-amber-300 border-amber-400/40';
                               return (
                                 <div
                                   key={item.id}
@@ -3633,9 +3568,8 @@ export const DigitalCardRenderer: React.FC<DigitalCardRendererProps> = ({
                                 <div className="min-w-0 flex-1">
                                   <div className="flex items-center gap-1.5">
                                     <GraduationCap
-                                      className={`h-3.5 w-3.5 shrink-0 ${
-                                        themeConfig.isLight ? 'text-indigo-700' : 'text-indigo-400'
-                                      }`}
+                                      className={`h-3.5 w-3.5 shrink-0 ${themeConfig.isLight ? 'text-indigo-700' : 'text-indigo-400'
+                                        }`}
                                     />
                                     <span className="text-xs font-bold truncate">
                                       {edu.degree || edu.institution}
@@ -3643,9 +3577,8 @@ export const DigitalCardRenderer: React.FC<DigitalCardRendererProps> = ({
                                   </div>
                                   {edu.degree && edu.institution && (
                                     <div
-                                      className={`text-[11px] font-medium truncate mt-0.5 ${
-                                        themeConfig.isLight ? 'text-indigo-800' : 'text-indigo-200'
-                                      }`}
+                                      className={`text-[11px] font-medium truncate mt-0.5 ${themeConfig.isLight ? 'text-indigo-800' : 'text-indigo-200'
+                                        }`}
                                     >
                                       {edu.institution}
                                     </div>
@@ -3658,11 +3591,10 @@ export const DigitalCardRenderer: React.FC<DigitalCardRendererProps> = ({
                                 </div>
                                 {edu.year && (
                                   <span
-                                    className={`text-[10px] px-2 py-0.5 rounded border shrink-0 font-semibold ${
-                                      themeConfig.isLight
-                                        ? 'bg-indigo-500/15 text-indigo-900 border-indigo-600/30'
-                                        : 'bg-indigo-500/20 text-indigo-200 border-indigo-400/30'
-                                    }`}
+                                    className={`text-[10px] px-2 py-0.5 rounded border shrink-0 font-semibold ${themeConfig.isLight
+                                      ? 'bg-indigo-500/15 text-indigo-900 border-indigo-600/30'
+                                      : 'bg-indigo-500/20 text-indigo-200 border-indigo-400/30'
+                                      }`}
                                   >
                                     {edu.year}
                                   </span>
@@ -3756,11 +3688,10 @@ export const DigitalCardRenderer: React.FC<DigitalCardRendererProps> = ({
                         <button
                           type="button"
                           onClick={handleDownloadVCF}
-                          className={`flex items-center gap-1 py-1 px-2 rounded-lg text-[10px] font-semibold transition ${
-                            themeConfig.isLight
-                              ? 'bg-stone-900/10 hover:bg-stone-900/20 text-stone-900 border border-stone-900/15'
-                              : 'bg-white/10 hover:bg-white/20 text-white'
-                          }`}
+                          className={`flex items-center gap-1 py-1 px-2 rounded-lg text-[10px] font-semibold transition ${themeConfig.isLight
+                            ? 'bg-stone-900/10 hover:bg-stone-900/20 text-stone-900 border border-stone-900/15'
+                            : 'bg-white/10 hover:bg-white/20 text-white'
+                            }`}
                         >
                           <Download className="h-2.5 w-2.5" />
                           <span>Save vCard</span>
@@ -3779,9 +3710,8 @@ export const DigitalCardRenderer: React.FC<DigitalCardRendererProps> = ({
 
             {/* Story Deck Bottom Navigation Bar (+18px Z) */}
             <div
-              className={`relative z-10 pt-3 border-t flex items-center justify-between text-xs transition-all duration-500 ${
-                themeConfig.isLight ? 'border-stone-900/15' : 'border-white/15'
-              }`}
+              className={`relative z-10 pt-3 border-t flex items-center justify-between text-xs transition-all duration-500 ${themeConfig.isLight ? 'border-stone-900/15' : 'border-white/15'
+                }`}
               style={{
                 transform: parallaxEnabled ? 'translateZ(18px)' : 'translateZ(0px)',
               }}
@@ -3789,11 +3719,10 @@ export const DigitalCardRenderer: React.FC<DigitalCardRendererProps> = ({
               <button
                 type="button"
                 onClick={() => setStorySlide((prev) => (prev - 1 + 3) % 3)}
-                className={`flex items-center gap-1 px-2.5 py-1 rounded-lg font-medium transition ${
-                  themeConfig.isLight
-                    ? 'bg-stone-900/10 hover:bg-stone-900/20 text-stone-900 border border-stone-900/15'
-                    : 'bg-white/10 hover:bg-white/20 text-white/90'
-                }`}
+                className={`flex items-center gap-1 px-2.5 py-1 rounded-lg font-medium transition ${themeConfig.isLight
+                  ? 'bg-stone-900/10 hover:bg-stone-900/20 text-stone-900 border border-stone-900/15'
+                  : 'bg-white/10 hover:bg-white/20 text-white/90'
+                  }`}
               >
                 <ChevronLeft className="h-3.5 w-3.5" />
                 <span>Prev</span>
@@ -3802,11 +3731,10 @@ export const DigitalCardRenderer: React.FC<DigitalCardRendererProps> = ({
               <button
                 type="button"
                 onClick={() => setStorySlide((prev) => (prev + 1) % 3)}
-                className={`flex items-center gap-1 px-2.5 py-1 rounded-lg font-medium transition ${
-                  themeConfig.isLight
-                    ? 'bg-stone-900/10 hover:bg-stone-900/20 text-stone-900 border border-stone-900/15'
-                    : 'bg-white/10 hover:bg-white/20 text-white/90'
-                }`}
+                className={`flex items-center gap-1 px-2.5 py-1 rounded-lg font-medium transition ${themeConfig.isLight
+                  ? 'bg-stone-900/10 hover:bg-stone-900/20 text-stone-900 border border-stone-900/15'
+                  : 'bg-white/10 hover:bg-white/20 text-white/90'
+                  }`}
               >
                 <span>Next</span>
                 <ChevronRight className="h-3.5 w-3.5" />
@@ -3829,20 +3757,18 @@ export const DigitalCardRenderer: React.FC<DigitalCardRendererProps> = ({
             <div className="absolute top-0 inset-x-0 h-28 overflow-hidden pointer-events-none z-0">
               <img src={coverBanner} alt="Cover Banner" className="w-full h-full object-cover opacity-35" />
               <div
-                className={`absolute inset-0 bg-gradient-to-b ${
-                  themeConfig.isLight
-                    ? 'from-white/10 via-white/75 to-white/95'
-                    : 'from-black/15 via-black/70 to-black/90'
-                }`}
+                className={`absolute inset-0 bg-gradient-to-b ${themeConfig.isLight
+                  ? 'from-white/10 via-white/75 to-white/95'
+                  : 'from-black/15 via-black/70 to-black/90'
+                  }`}
               />
             </div>
           )}
 
           {/* Pass Top Ribbon */}
           <div
-            className={`relative z-10 flex items-center justify-between pb-3 border-b ${
-              themeConfig.isLight ? 'border-stone-900/15' : 'border-white/15'
-            }`}
+            className={`relative z-10 flex items-center justify-between pb-3 border-b ${themeConfig.isLight ? 'border-stone-900/15' : 'border-white/15'
+              }`}
           >
             <div className="flex items-center gap-2">
               <div
@@ -3852,9 +3778,8 @@ export const DigitalCardRenderer: React.FC<DigitalCardRendererProps> = ({
                 Y
               </div>
               <span
-                className={`text-xs font-bold uppercase tracking-wider ${
-                  themeConfig.isLight ? 'text-stone-900' : 'text-white'
-                }`}
+                className={`text-xs font-bold uppercase tracking-wider ${themeConfig.isLight ? 'text-stone-900' : 'text-white'
+                  }`}
               >
                 YouConnect Pass
               </span>
@@ -3865,11 +3790,6 @@ export const DigitalCardRenderer: React.FC<DigitalCardRendererProps> = ({
                   <img src={companyLogo} alt="Logo" className="max-h-4 max-w-[60px] object-contain rounded" />
                 </div>
               )}
-              <span
-                className={`text-[10px] font-mono uppercase font-bold px-2 py-0.5 rounded border ${themeConfig.accentBg}`}
-              >
-                {card.name}
-              </span>
             </div>
           </div>
 
@@ -3877,16 +3797,14 @@ export const DigitalCardRenderer: React.FC<DigitalCardRendererProps> = ({
           <div className="relative z-10 flex items-center gap-3">
             <div className="relative shrink-0">
               {renderFramedPortrait(
-                `h-14 w-14 rounded-full border-2 shadow ${
-                  themeConfig.isLight ? 'border-stone-900/30' : 'border-white/40'
+                `h-14 w-14 rounded-full border-2 shadow ${themeConfig.isLight ? 'border-stone-900/30' : 'border-white/40'
                 }`
               )}
             </div>
             <div className="min-w-0">
               <h4
-                className={`text-lg font-bold leading-tight flex items-center gap-1.5 ${
-                  themeConfig.isLight ? 'text-stone-900' : 'text-white'
-                }`}
+                className={`text-lg font-bold leading-tight flex items-center gap-1.5 ${themeConfig.isLight ? 'text-stone-900' : 'text-white'
+                  }`}
               >
                 <span className="truncate">{profile.name}</span>
               </h4>
@@ -3916,9 +3834,8 @@ export const DigitalCardRenderer: React.FC<DigitalCardRendererProps> = ({
 
           {sharedBioText && (
             <p
-              className={`relative z-10 text-[11px] leading-relaxed line-clamp-2 ${
-                themeConfig.isLight ? 'text-stone-800' : 'text-white/90'
-              }`}
+              className={`relative z-10 text-[11px] leading-relaxed line-clamp-2 ${themeConfig.isLight ? 'text-stone-800' : 'text-white/90'
+                }`}
             >
               {sharedBioText}
             </p>
@@ -3934,9 +3851,8 @@ export const DigitalCardRenderer: React.FC<DigitalCardRendererProps> = ({
                     href={item.href}
                     target={item.href.startsWith('http') ? '_blank' : undefined}
                     rel={item.href.startsWith('http') ? 'noopener noreferrer' : undefined}
-                    className={`flex items-center gap-2 hover:underline truncate ${
-                      themeConfig.isLight ? 'text-stone-900' : 'text-white'
-                    } ${item.mono ? 'font-mono' : ''}`}
+                    className={`flex items-center gap-2 hover:underline truncate ${themeConfig.isLight ? 'text-stone-900' : 'text-white'
+                      } ${item.mono ? 'font-mono' : ''}`}
                   >
                     {item.icon}
                     <span className="truncate">{item.value}</span>
@@ -3944,9 +3860,8 @@ export const DigitalCardRenderer: React.FC<DigitalCardRendererProps> = ({
                 ) : (
                   <div
                     key={item.key}
-                    className={`flex items-center gap-2 truncate ${
-                      themeConfig.isLight ? 'text-stone-900' : 'text-white'
-                    } ${item.mono ? 'font-mono' : ''}`}
+                    className={`flex items-center gap-2 truncate ${themeConfig.isLight ? 'text-stone-900' : 'text-white'
+                      } ${item.mono ? 'font-mono' : ''}`}
                   >
                     {item.icon}
                     <span className="truncate">{item.value}</span>
@@ -3961,19 +3876,10 @@ export const DigitalCardRenderer: React.FC<DigitalCardRendererProps> = ({
           {/* Pass Metadata Fields */}
           <div className={`relative z-10 grid grid-cols-2 gap-2 p-3 rounded-xl border text-xs ${boxSurfaceClass}`}>
             <div>
-              <div className={`text-[10px] uppercase font-mono ${themeConfig.subtleText}`}>Card Name</div>
-              <div className="font-semibold">{card.name}</div>
-            </div>
-            <div>
-              <div className={`text-[10px] uppercase font-mono ${themeConfig.subtleText}`}>Circle Tag</div>
-              <div className="font-semibold">#{card.tag || 'Business'}</div>
-            </div>
-            <div>
-              <div className={`text-[10px] uppercase font-mono ${themeConfig.subtleText}`}>Security NFC</div>
+              <div className={`text-[10px] uppercase font-mono ${themeConfig.subtleText}`}>NFC</div>
               <div
-                className={`font-semibold flex items-center gap-1 ${
-                  themeConfig.isLight ? 'text-emerald-700' : 'text-emerald-400'
-                }`}
+                className={`font-semibold flex items-center gap-1 ${themeConfig.isLight ? 'text-emerald-700' : 'text-emerald-400'
+                  }`}
               >
                 <Radio className="h-3 w-3" /> Active NDEF
               </div>
@@ -3985,14 +3891,8 @@ export const DigitalCardRenderer: React.FC<DigitalCardRendererProps> = ({
           </div>
 
           {/* High Density Barcode / QR Section */}
-          <div className="relative z-10 p-4 bg-white rounded-2xl flex flex-col items-center justify-center space-y-2 shadow-inner">
+          <div className="relative z-10 p-4 bg-white rounded-2xl flex flex-col items-center justify-center shadow-inner">
             {qrDataUrl && <img src={qrDataUrl} alt="Pass Barcode" className="h-36 w-36" />}
-            <div className="font-mono text-xs font-bold tracking-widest text-black">
-              {card.cardSecurityNumber || 'YC-PASS-8840-X9'}
-            </div>
-            <div className="text-[9px] font-mono text-slate-500 uppercase tracking-wider">
-              Cryptographic Card Security ID
-            </div>
           </div>
 
           {walletNotice && (
@@ -4001,31 +3901,140 @@ export const DigitalCardRenderer: React.FC<DigitalCardRendererProps> = ({
             </div>
           )}
 
-          {/* Add to Apple / Google Wallet Buttons */}
-          <div className="relative z-10 space-y-2 pt-1">
+          {/* Compact Apple / Google Wallet Icon Buttons */}
+          <div className="relative z-10 flex items-center justify-center gap-3 pt-1">
             <button
-              onClick={() => {
-                handleDownloadVCF();
-                setWalletNotice('Downloaded contact pass (.vcf) — ready to import to Apple Wallet & Contacts.');
-                setTimeout(() => setWalletNotice(null), 4000);
-              }}
-              className={`w-full flex items-center justify-center gap-2 py-2.5 rounded-xl border font-semibold text-xs transition shadow-lg ${pillSurfaceClass}`}
+              type="button"
+              disabled={isGeneratingWalletPass !== null}
+              onClick={() => handleProvisionWalletPass('apple')}
+              title="Add to Apple Wallet"
+              aria-label="Add to Apple Wallet"
+              className={`h-11 w-14 flex items-center justify-center rounded-xl border border-white/20 bg-black hover:bg-neutral-900 text-white transition shadow-lg disabled:opacity-50 ${
+                isGeneratingWalletPass === 'apple' ? 'animate-pulse ring-2 ring-indigo-400' : ''
+              }`}
             >
-              <Smartphone className="h-4 w-4" />
-              <span>Add to Apple Wallet</span>
+              <svg viewBox="0 0 36 28" className="h-6 w-7 shrink-0" aria-hidden="true">
+                <rect x="1" y="2" width="34" height="24" rx="5" fill="#1C1C1E" stroke="#3A3A3C" strokeWidth="1.2" />
+                <rect x="4" y="5" width="28" height="6" rx="2" fill="#3B82F6" />
+                <rect x="4" y="8" width="28" height="6" rx="2" fill="#F59E0B" />
+                <rect x="4" y="11" width="28" height="6" rx="2" fill="#10B981" />
+                <rect x="4" y="14" width="28" height="6" rx="2" fill="#EF4444" />
+                <path d="M1 15h11.5a5.5 5.5 0 0 0 11 0H35v6a5 5 0 0 1-5 5H6a5 5 0 0 1-5-5v-6z" fill="#2C2C2E" />
+              </svg>
             </button>
             <button
-              onClick={() => {
-                handleDownloadVCF();
-                setWalletNotice('Downloaded vCard payload — ready to save to Google Wallet & Contacts.');
-                setTimeout(() => setWalletNotice(null), 4000);
-              }}
-              className={`w-full flex items-center justify-center gap-2 py-2.5 rounded-xl border font-semibold text-xs transition ${pillSurfaceClass}`}
+              type="button"
+              disabled={isGeneratingWalletPass !== null}
+              onClick={() => handleProvisionWalletPass('google')}
+              title="Save to Google Wallet"
+              aria-label="Save to Google Wallet"
+              className={`h-11 w-14 flex items-center justify-center rounded-xl border border-white/20 bg-[#1F1F1F] hover:bg-[#2A2A2A] text-white transition shadow-lg disabled:opacity-50 ${
+                isGeneratingWalletPass === 'google' ? 'animate-pulse ring-2 ring-emerald-400' : ''
+              }`}
             >
-              <Globe className={`h-4 w-4 ${themeConfig.accentText}`} />
-              <span>Save to Google Wallet</span>
+              <svg viewBox="0 0 36 28" className="h-6 w-7 shrink-0" aria-hidden="true">
+                <rect x="3" y="3" width="30" height="8" rx="4" fill="#4285F4" />
+                <rect x="3" y="7" width="30" height="8" rx="4" fill="#34A853" />
+                <rect x="3" y="11" width="30" height="8" rx="4" fill="#FBBC04" />
+                <rect x="3" y="15" width="30" height="9" rx="4" fill="#EA4335" />
+                <path d="M3 16h9.5c1.2 2.4 3.4 3.5 5.5 3.5s4.3-1.1 5.5-3.5H33v4a5 5 0 0 1-5 5H8a5 5 0 0 1-5-5v-4z" fill="#FFFFFF" fillOpacity="0.95" />
+              </svg>
             </button>
           </div>
+
+          {/* Interactive Generated Pass Modal / Drawer */}
+          {activeWalletPass && (
+            <div
+              onClick={() => setActiveWalletPass(null)}
+              className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md animate-in fade-in duration-150"
+            >
+              <div
+                onClick={(e) => e.stopPropagation()}
+                className="relative w-full max-w-md rounded-2xl border border-slate-800 bg-slate-950 p-5 shadow-2xl space-y-4 text-slate-100 max-h-[90vh] overflow-y-auto"
+              >
+                <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+                  <div className="flex items-center gap-2">
+                    <div className="h-8 w-8 rounded-xl bg-indigo-500/20 border border-indigo-500/40 flex items-center justify-center text-indigo-400">
+                      <Smartphone className="h-4 w-4" />
+                    </div>
+                    <div>
+                      <h4 className="text-sm font-bold text-white">
+                        {activeWalletPass.platform === 'apple'
+                          ? 'Apple Wallet Digital Pass'
+                          : 'Google Wallet Digital Pass'}
+                      </h4>
+                      <p className="text-[11px] text-slate-400">
+                        Ready to save to your mobile device & contacts
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setActiveWalletPass(null)}
+                    className="p-1 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
+
+                {/* High-Res Generated Wallet Pass Card Preview */}
+                <div className="rounded-xl overflow-hidden border border-slate-800 bg-slate-900 p-2 flex items-center justify-center">
+                  <img
+                    src={activeWalletPass.passImageDataUrl}
+                    alt="Generated Digital Wallet Pass"
+                    className="max-h-80 w-auto object-contain rounded-lg shadow-xl"
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  {activeWalletPass.platform === 'apple' && activeWalletPass.pkpassBase64 && (
+                    <button
+                      type="button"
+                      onClick={() => shareOrDownloadPkpassBundle(activeWalletPass)}
+                      className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl bg-white hover:bg-slate-100 text-slate-950 text-xs font-bold shadow-lg transition"
+                    >
+                      <Smartphone className="h-4 w-4" />
+                      <span>Add Pass Bundle (.pkpass) to Apple Wallet</span>
+                    </button>
+                  )}
+
+                  {activeWalletPass.platform === 'google' && activeWalletPass.googleWalletSaveUrl && (
+                    <a
+                      href={activeWalletPass.googleWalletSaveUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl bg-white hover:bg-slate-100 text-slate-950 text-xs font-bold shadow-lg transition"
+                    >
+                      <Globe className="h-4 w-4 text-indigo-600" />
+                      <span>Open in Google Wallet</span>
+                    </a>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={() => shareOrDownloadWalletPass(activeWalletPass)}
+                    className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold shadow-lg transition"
+                  >
+                    <Download className="h-4 w-4" />
+                    <span>
+                      {activeWalletPass.platform === 'apple'
+                        ? 'Save / Share Apple Wallet Pass Card'
+                        : 'Save / Share Google Wallet Pass Card'}
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={handleDownloadVCF}
+                    className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl border border-slate-700 bg-slate-900 hover:bg-slate-800 text-slate-200 text-xs font-semibold transition"
+                  >
+                    <User className="h-4 w-4 text-emerald-400" />
+                    <span>Import Contact Card (.vcf) to Phone</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
         </div>
       )}
 

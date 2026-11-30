@@ -82,6 +82,7 @@ export const MasterProfileEditor: React.FC<MasterProfileEditorProps> = ({
   // Portfolio Image Upload Ref
   const portfolioFileInputRef = useRef<HTMLInputElement | null>(null);
   const [uploadingPortfolioItemId, setUploadingPortfolioItemId] = useState<string | null>(null);
+  const [isAddPortfolioMenuOpen, setIsAddPortfolioMenuOpen] = useState(false);
 
   // Binary & LGBTQ+ Inclusive Gender Options
   const GENDER_OPTIONS = [
@@ -677,11 +678,11 @@ export const MasterProfileEditor: React.FC<MasterProfileEditorProps> = ({
             </div>
           </div>
 
-          {/* Binary & LGBTQ+ Inclusive Gender and Preferred Pronouns */}
+          {/* Gender and Preferred Pronouns */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="block text-xs font-medium text-slate-300 mb-1">
-                Gender (Binary & LGBTQ+ Inclusive)
+                Gender
               </label>
               <select
                 value={isCustomGender ? 'Self-describe' : currentGender}
@@ -692,22 +693,18 @@ export const MasterProfileEditor: React.FC<MasterProfileEditorProps> = ({
                 className="w-full rounded-lg border border-slate-800 bg-slate-950 px-3 py-2 text-xs text-slate-200 focus:border-rose-500 focus:outline-none"
               >
                 <option value="">Not specified</option>
-                <optgroup label="Binary">
-                  <option value="Female">Female</option>
-                  <option value="Male">Male</option>
-                </optgroup>
-                <optgroup label="LGBTQ+ & Non-Binary">
-                  <option value="Non-binary">Non-binary</option>
-                  <option value="Genderqueer / Genderfluid">Genderqueer / Genderfluid</option>
-                  <option value="Agender">Agender</option>
-                  <option value="Two-Spirit">Two-Spirit</option>
-                  <option value="Transgender Woman">Transgender Woman</option>
-                  <option value="Transgender Man">Transgender Man</option>
-                  <option value="Cisgender Woman">Cisgender Woman</option>
-                  <option value="Cisgender Man">Cisgender Man</option>
-                  <option value="Prefer not to say">Prefer not to say</option>
-                  <option value="Self-describe">Self-describe / Other</option>
-                </optgroup>
+                <option value="Female">Female</option>
+                <option value="Male">Male</option>
+                <option value="Non-binary">Non-binary</option>
+                <option value="Genderqueer / Genderfluid">Genderqueer / Genderfluid</option>
+                <option value="Agender">Agender</option>
+                <option value="Two-Spirit">Two-Spirit</option>
+                <option value="Transgender Woman">Transgender Woman</option>
+                <option value="Transgender Man">Transgender Man</option>
+                <option value="Cisgender Woman">Cisgender Woman</option>
+                <option value="Cisgender Man">Cisgender Man</option>
+                <option value="Prefer not to say">Prefer not to say</option>
+                <option value="Self-describe">Self-describe / Other</option>
               </select>
 
               {(isCustomGender || currentGender === 'Self-describe') && (
@@ -816,7 +813,7 @@ export const MasterProfileEditor: React.FC<MasterProfileEditorProps> = ({
 
             <div>
               <label className="block text-xs font-medium text-slate-300 mb-1">
-                Birthday (Rubrica BDAY)
+                Birthday
               </label>
               <input
                 type="date"
@@ -832,7 +829,7 @@ export const MasterProfileEditor: React.FC<MasterProfileEditorProps> = ({
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-1.5 text-xs font-bold text-rose-300 min-w-0">
                 <Heart className="h-3.5 w-3.5 text-rose-400 shrink-0" />
-                <span className="truncate">Emergency Contacts (ICE)</span>
+                <span className="truncate">Emergency Contacts</span>
               </div>
               <button
                 type="button"
@@ -1233,7 +1230,7 @@ export const MasterProfileEditor: React.FC<MasterProfileEditorProps> = ({
               )}
               <div className="flex-1 min-w-0">
                 <label className="block text-[10px] font-mono uppercase tracking-wider text-slate-400 mb-1">
-                  Logo Image Link (PNG / SVG / JPG)
+                  Logo Image Link
                 </label>
                 <input
                   type="url"
@@ -1321,355 +1318,343 @@ export const MasterProfileEditor: React.FC<MasterProfileEditorProps> = ({
       )}
 
       {/* ================================================================= */}
-      {/* SUB-SECTION 3: PASSIONS, EDUCATION & ARTIST PORTFOLIO             */}
+      {/* SUB-SECTION 3: UNIFIED PORTFOLIO (+ ADD WITH CATEGORY SELECTOR)   */}
       {/* ================================================================= */}
-      {effectiveSubTab === 'beyond' && (
-        <div className="space-y-6 pt-1 animate-in fade-in duration-150">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2 border-b border-slate-800/80">
-            <div>
-              <h4 className="text-xs font-bold uppercase tracking-wider text-amber-400 flex items-center gap-1.5">
-                <Palette className="h-4 w-4" />
-                <span>Passions, Education & Artist Portfolio (Story Deck Slide 03)</span>
-              </h4>
-              <p className="text-[11px] text-slate-400 mt-0.5">
-                Showcase your sports, hobbies, academic credentials, and visual art or performance portfolio (dancers, actors, painters, photographers) on Slide 3 of your Story Deck.
-              </p>
-            </div>
-          </div>
+      {effectiveSubTab === 'beyond' && (() => {
+        const totalItems = passionsList.length + educationList.length + portfolioList.length;
 
-          <input
-            ref={portfolioFileInputRef}
-            type="file"
-            accept="image/*"
-            onChange={handlePortfolioFileChange}
-            className="hidden"
-          />
-
-          {/* 1. Hobbies, Sports & Passions */}
-          <div className="rounded-xl border border-slate-800 bg-slate-950/70 p-4 space-y-3">
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-1.5 text-xs font-bold text-emerald-300 min-w-0">
-                <Trophy className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
-                <span className="truncate">Hobbies, Sports & Passions</span>
+        return (
+          <div className="space-y-4 pt-1 animate-in fade-in duration-150">
+            <div className="flex items-center justify-between gap-2 pb-2 border-b border-slate-800/80">
+              <div className="min-w-0">
+                <h4 className="text-xs font-bold uppercase tracking-wider text-amber-400 flex items-center gap-1.5">
+                  <Palette className="h-4 w-4 shrink-0" />
+                  <span>Portfolio</span>
+                  {totalItems > 0 && (
+                    <span className="text-[10px] font-mono text-slate-400 font-normal">
+                      ({totalItems})
+                    </span>
+                  )}
+                </h4>
               </div>
-              <button
-                type="button"
-                onClick={handleAddPassion}
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/40 text-emerald-200 text-[11px] font-semibold whitespace-nowrap shrink-0 transition"
-              >
-                <Plus className="h-3 w-3 shrink-0" />
-                <span>Add Passion</span>
-              </button>
+
+              {/* Single + Add Button with Category Selector */}
+              <div className="relative shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setIsAddPortfolioMenuOpen((prev) => !prev)}
+                  className="inline-flex items-center gap-1.5 h-8 px-3 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-200 text-xs font-semibold transition"
+                >
+                  <Plus className="h-3.5 w-3.5 shrink-0" />
+                  <span>Add</span>
+                </button>
+
+                {isAddPortfolioMenuOpen && (
+                  <div className="absolute right-0 mt-1.5 w-52 rounded-xl border border-slate-700 bg-slate-900/95 backdrop-blur-xl shadow-2xl p-1.5 z-30 space-y-1 animate-in fade-in zoom-in-95 duration-150">
+                    <div className="px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                      Select Category
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        handleAddPassion();
+                        setIsAddPortfolioMenuOpen(false);
+                      }}
+                      className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs text-emerald-200 hover:bg-emerald-500/15 transition text-left"
+                    >
+                      <Trophy className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
+                      <span>Hobby / Sport / Passion</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        handleAddEducation();
+                        setIsAddPortfolioMenuOpen(false);
+                      }}
+                      className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs text-indigo-200 hover:bg-indigo-500/15 transition text-left"
+                    >
+                      <GraduationCap className="h-3.5 w-3.5 text-indigo-400 shrink-0" />
+                      <span>Education / Credential</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        handleAddPortfolioItem();
+                        setIsAddPortfolioMenuOpen(false);
+                      }}
+                      className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs text-amber-200 hover:bg-amber-500/15 transition text-left"
+                    >
+                      <Award className="h-3.5 w-3.5 text-amber-400 shrink-0" />
+                      <span>Creative Work / Art</span>
+                    </button>
+                  </div>
+                )}
+              </div>
             </div>
 
-            {passionsList.length === 0 ? (
-              <p className="text-xs text-slate-500 italic">
-                No hobbies, sports, or passions added yet. Click "+ Add Passion / Sport" to showcase your athletic or personal interests.
-              </p>
+            <input
+              ref={portfolioFileInputRef}
+              type="file"
+              accept="image/*"
+              onChange={handlePortfolioFileChange}
+              className="hidden"
+            />
+
+            {totalItems === 0 ? (
+              <div className="rounded-xl border border-dashed border-slate-800 bg-slate-950/50 p-6 text-center space-y-2">
+                <p className="text-xs text-slate-400">
+                  No portfolio entries yet. Tap <span className="text-amber-300 font-semibold">+ Add</span> to add a hobby, education credential, or creative work.
+                </p>
+              </div>
             ) : (
-              <div className="space-y-2.5">
+              <div className="space-y-3">
+                {/* Hobby / Sport / Passion Items */}
                 {passionsList.map((item) => (
                   <div
                     key={item.id}
-                    className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-center p-2.5 rounded-lg bg-slate-900/80 border border-slate-800"
+                    className="rounded-xl bg-slate-900/80 border border-emerald-500/25 p-3 space-y-2.5"
                   >
-                    <div className="sm:col-span-3">
-                      <select
-                        value={item.category}
-                        onChange={(e) =>
-                          handleUpdatePassion(item.id, { category: e.target.value as any })
-                        }
-                        className="w-full rounded-lg border border-slate-800 bg-slate-950 px-2.5 py-1.5 text-xs text-emerald-300 focus:border-emerald-500 focus:outline-none"
-                      >
-                        <option value="sport">🏆 Sport / League</option>
-                        <option value="hobby">🎨 Creative Hobby</option>
-                        <option value="passion">🔥 Personal Passion</option>
-                      </select>
-                    </div>
-                    <div className="sm:col-span-4">
-                      <input
-                        type="text"
-                        value={item.title}
-                        onChange={(e) => handleUpdatePassion(item.id, { title: e.target.value })}
-                        placeholder="Title (e.g. Links Golf, Classical Piano)"
-                        className="w-full rounded-lg border border-slate-800 bg-slate-950 px-2.5 py-1.5 text-xs text-white focus:border-emerald-500 focus:outline-none"
-                      />
-                    </div>
-                    <div className="sm:col-span-4">
-                      <input
-                        type="text"
-                        value={item.detail || ''}
-                        onChange={(e) => handleUpdatePassion(item.id, { detail: e.target.value })}
-                        placeholder="Detail (e.g. Handicap 8.2 · Club Member)"
-                        className="w-full rounded-lg border border-slate-800 bg-slate-950 px-2.5 py-1.5 text-xs text-slate-300 focus:border-emerald-500 focus:outline-none"
-                      />
-                    </div>
-                    <div className="sm:col-span-1 flex justify-end">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-emerald-300">
+                        <Trophy className="h-3 w-3 text-emerald-400" />
+                        <span>Hobby / Sport</span>
+                      </span>
                       <button
                         type="button"
                         onClick={() => handleRemovePassion(item.id)}
-                        className="p-1.5 rounded-lg text-rose-400 hover:bg-rose-950/50 transition"
+                        className="p-1 rounded-lg text-rose-400 hover:bg-rose-950/50 transition"
                         title="Remove item"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>
                     </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-12 gap-2">
+                      <div className="sm:col-span-4">
+                        <select
+                          value={item.category}
+                          onChange={(e) =>
+                            handleUpdatePassion(item.id, { category: e.target.value as any })
+                          }
+                          className="w-full rounded-lg border border-slate-800 bg-slate-950 px-2.5 py-1.5 text-xs text-emerald-300 focus:border-emerald-500 focus:outline-none"
+                        >
+                          <option value="sport">🏆 Sport / League</option>
+                          <option value="hobby">🎨 Creative Hobby</option>
+                          <option value="passion">🔥 Personal Passion</option>
+                        </select>
+                      </div>
+                      <div className="sm:col-span-4">
+                        <input
+                          type="text"
+                          value={item.title}
+                          onChange={(e) => handleUpdatePassion(item.id, { title: e.target.value })}
+                          placeholder="Title (e.g. Links Golf, Piano)"
+                          className="w-full rounded-lg border border-slate-800 bg-slate-950 px-2.5 py-1.5 text-xs text-white focus:border-emerald-500 focus:outline-none"
+                        />
+                      </div>
+                      <div className="sm:col-span-4">
+                        <input
+                          type="text"
+                          value={item.detail || ''}
+                          onChange={(e) => handleUpdatePassion(item.id, { detail: e.target.value })}
+                          placeholder="Detail (e.g. Handicap 8.2)"
+                          className="w-full rounded-lg border border-slate-800 bg-slate-950 px-2.5 py-1.5 text-xs text-slate-300 focus:border-emerald-500 focus:outline-none"
+                        />
+                      </div>
+                    </div>
                   </div>
                 ))}
-              </div>
-            )}
-          </div>
 
-          {/* 2. Education & Academic Credentials */}
-          <div className="rounded-xl border border-slate-800 bg-slate-950/70 p-4 space-y-3">
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-1.5 text-xs font-bold text-indigo-300 min-w-0">
-                <GraduationCap className="h-3.5 w-3.5 text-indigo-400 shrink-0" />
-                <span className="truncate">Education & Credentials</span>
-              </div>
-              <button
-                type="button"
-                onClick={handleAddEducation}
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-600/20 hover:bg-indigo-600/30 border border-indigo-500/40 text-indigo-200 text-[11px] font-semibold whitespace-nowrap shrink-0 transition"
-              >
-                <Plus className="h-3 w-3 shrink-0" />
-                <span>Add Education</span>
-              </button>
-            </div>
-
-            {educationList.length === 0 ? (
-              <p className="text-xs text-slate-500 italic">
-                No education entries added yet. Click "+ Add Education" to list universities, conservatories, or fellowships.
-              </p>
-            ) : (
-              <div className="space-y-2.5">
+                {/* Education / Credential Items */}
                 {educationList.map((edu) => (
                   <div
                     key={edu.id}
-                    className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-center p-2.5 rounded-lg bg-slate-900/80 border border-slate-800"
+                    className="rounded-xl bg-slate-900/80 border border-indigo-500/25 p-3 space-y-2.5"
                   >
-                    <div className="sm:col-span-4">
-                      <input
-                        type="text"
-                        value={edu.institution}
-                        onChange={(e) =>
-                          handleUpdateEducation(edu.id, { institution: e.target.value })
-                        }
-                        placeholder="Institution (e.g. Stanford University)"
-                        className="w-full rounded-lg border border-slate-800 bg-slate-950 px-2.5 py-1.5 text-xs text-white focus:border-indigo-500 focus:outline-none"
-                      />
-                    </div>
-                    <div className="sm:col-span-4">
-                      <input
-                        type="text"
-                        value={edu.degree}
-                        onChange={(e) => handleUpdateEducation(edu.id, { degree: e.target.value })}
-                        placeholder="Degree / Diploma (e.g. M.S. Computer Science)"
-                        className="w-full rounded-lg border border-slate-800 bg-slate-950 px-2.5 py-1.5 text-xs text-slate-200 focus:border-indigo-500 focus:outline-none"
-                      />
-                    </div>
-                    <div className="sm:col-span-3 flex items-center gap-1.5">
-                      <input
-                        type="text"
-                        value={edu.year || ''}
-                        onChange={(e) => handleUpdateEducation(edu.id, { year: e.target.value })}
-                        placeholder="Year"
-                        className="w-16 rounded-lg border border-slate-800 bg-slate-950 px-2 py-1.5 text-xs text-amber-300 font-mono focus:border-indigo-500 focus:outline-none"
-                      />
-                      <input
-                        type="text"
-                        value={edu.honors || ''}
-                        onChange={(e) => handleUpdateEducation(edu.id, { honors: e.target.value })}
-                        placeholder="Honors / Lab"
-                        className="flex-1 min-w-0 rounded-lg border border-slate-800 bg-slate-950 px-2 py-1.5 text-xs text-slate-300 focus:border-indigo-500 focus:outline-none"
-                      />
-                    </div>
-                    <div className="sm:col-span-1 flex justify-end">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-indigo-300">
+                        <GraduationCap className="h-3 w-3 text-indigo-400" />
+                        <span>Education</span>
+                      </span>
                       <button
                         type="button"
                         onClick={() => handleRemoveEducation(edu.id)}
-                        className="p-1.5 rounded-lg text-rose-400 hover:bg-rose-950/50 transition"
+                        className="p-1 rounded-lg text-rose-400 hover:bg-rose-950/50 transition"
                         title="Remove education"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>
                     </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-12 gap-2">
+                      <div className="sm:col-span-4">
+                        <input
+                          type="text"
+                          value={edu.institution}
+                          onChange={(e) =>
+                            handleUpdateEducation(edu.id, { institution: e.target.value })
+                          }
+                          placeholder="Institution (e.g. Stanford University)"
+                          className="w-full rounded-lg border border-slate-800 bg-slate-950 px-2.5 py-1.5 text-xs text-white focus:border-indigo-500 focus:outline-none"
+                        />
+                      </div>
+                      <div className="sm:col-span-4">
+                        <input
+                          type="text"
+                          value={edu.degree}
+                          onChange={(e) => handleUpdateEducation(edu.id, { degree: e.target.value })}
+                          placeholder="Degree / Diploma"
+                          className="w-full rounded-lg border border-slate-800 bg-slate-950 px-2.5 py-1.5 text-xs text-slate-200 focus:border-indigo-500 focus:outline-none"
+                        />
+                      </div>
+                      <div className="sm:col-span-4 flex items-center gap-1.5">
+                        <input
+                          type="text"
+                          value={edu.year || ''}
+                          onChange={(e) => handleUpdateEducation(edu.id, { year: e.target.value })}
+                          placeholder="Year"
+                          className="w-16 rounded-lg border border-slate-800 bg-slate-950 px-2 py-1.5 text-xs text-amber-300 font-mono focus:border-indigo-500 focus:outline-none"
+                        />
+                        <input
+                          type="text"
+                          value={edu.honors || ''}
+                          onChange={(e) => handleUpdateEducation(edu.id, { honors: e.target.value })}
+                          placeholder="Honors / Lab"
+                          className="flex-1 min-w-0 rounded-lg border border-slate-800 bg-slate-950 px-2.5 py-1.5 text-xs text-slate-300 focus:border-indigo-500 focus:outline-none"
+                        />
+                      </div>
+                    </div>
                   </div>
                 ))}
-              </div>
-            )}
-          </div>
 
-          {/* 3. Artist & Creative Portfolio (Dancers, Actors, Painters, Visual Artists) */}
-          <div className="rounded-xl border border-amber-500/30 bg-slate-950/80 p-4 space-y-3.5">
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-1.5 text-xs font-bold text-amber-300 min-w-0">
-                <Award className="h-3.5 w-3.5 text-amber-400 shrink-0" />
-                <span className="truncate">Artist & Creative Portfolio</span>
-              </div>
-              <button
-                type="button"
-                onClick={handleAddPortfolioItem}
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-200 text-[11px] font-semibold whitespace-nowrap shrink-0 transition"
-              >
-                <Plus className="h-3 w-3 shrink-0" />
-                <span>Add Work</span>
-              </button>
-            </div>
-
-            <div>
-              <label className="block text-[11px] font-medium text-slate-300 mb-1">
-                Artist Discipline / Creative Statement
-              </label>
-              <input
-                type="text"
-                value={profile.artistDiscipline || ''}
-                onChange={(e) => onUpdateProfile({ ...profile, artistDiscipline: e.target.value })}
-                placeholder="e.g. Contemporary Dancer, Stage & Screen Actor, Oil Painter, Fine-Art Photographer"
-                className="w-full rounded-lg border border-slate-800 bg-slate-900 px-3 py-1.5 text-xs text-amber-200 focus:border-amber-500 focus:outline-none"
-              />
-            </div>
-
-            {portfolioList.length === 0 ? (
-              <p className="text-xs text-slate-500 italic">
-                No portfolio works added yet. Add paintings, dance stills, acting headshots/stills, or photography collections.
-              </p>
-            ) : (
-              <div className="space-y-2.5">
+                {/* Creative Work / Portfolio Items */}
                 {portfolioList.map((work) => (
                   <div
                     key={work.id}
-                    className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-center p-3 rounded-xl bg-slate-900/85 border border-slate-800"
+                    className="rounded-xl bg-slate-900/85 border border-amber-500/25 p-3 space-y-2.5"
                   >
-                    {/* Left: Thumbnail Preview / Upload Trigger */}
-                    <div className="sm:col-span-2 flex items-center gap-2.5">
-                      <div
-                        onClick={() => {
-                          setUploadingPortfolioItemId(work.id);
-                          portfolioFileInputRef.current?.click();
-                        }}
-                        className="relative h-16 w-20 rounded-lg overflow-hidden bg-slate-950 border border-slate-700 hover:border-amber-500/60 shrink-0 group cursor-pointer flex items-center justify-center transition"
-                        title="Click to upload artwork image"
-                      >
-                        {work.imageUrl ? (
-                          <img
-                            src={work.imageUrl}
-                            alt={work.title || 'Portfolio preview'}
-                            referrerPolicy="no-referrer"
-                            className="h-full w-full object-cover"
-                          />
-                        ) : (
-                          <div className="flex flex-col items-center justify-center text-[9px] text-slate-500 group-hover:text-amber-300 transition">
-                            <Upload className="h-4 w-4 mb-0.5 text-amber-400/80" />
-                            <span>Add Image</span>
-                          </div>
-                        )}
-                        <div className="absolute inset-0 bg-black/65 opacity-0 group-hover:opacity-100 flex items-center justify-center text-[9px] font-semibold text-white transition">
-                          <Upload className="h-3.5 w-3.5 mr-0.5 text-amber-400" /> Upload
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Middle: Structured Portfolio Metadata Inputs */}
-                    <div className="sm:col-span-9 space-y-2 min-w-0">
-                      <div className="grid grid-cols-1 sm:grid-cols-12 gap-2">
-                        <div className="sm:col-span-3">
-                          <select
-                            value={work.discipline}
-                            onChange={(e) =>
-                              handleUpdatePortfolioItem(work.id, {
-                                discipline: e.target.value as any,
-                              })
-                            }
-                            className="w-full rounded-lg border border-slate-800 bg-slate-950 px-2.5 py-1.5 text-xs font-mono text-amber-300 focus:border-amber-500 focus:outline-none"
-                          >
-                            <option value="painter">🎨 Painter / Visual Art</option>
-                            <option value="dancer">🩰 Dancer / Choreography</option>
-                            <option value="actor">🎭 Actor / Film & Stage</option>
-                            <option value="photographer">📷 Photographer</option>
-                            <option value="musician">🎹 Musician / Composer</option>
-                            <option value="creative">✨ Creative Direction</option>
-                          </select>
-                        </div>
-
-                        <div className="sm:col-span-4">
-                          <input
-                            type="text"
-                            value={work.title}
-                            onChange={(e) =>
-                              handleUpdatePortfolioItem(work.id, { title: e.target.value })
-                            }
-                            placeholder="Artwork / Production Title"
-                            className="w-full rounded-lg border border-slate-800 bg-slate-950 px-2.5 py-1.5 text-xs font-semibold text-white focus:border-amber-500 focus:outline-none"
-                          />
-                        </div>
-
-                        <div className="sm:col-span-3">
-                          <input
-                            type="text"
-                            value={work.mediumOrRole || ''}
-                            onChange={(e) =>
-                              handleUpdatePortfolioItem(work.id, { mediumOrRole: e.target.value })
-                            }
-                            placeholder="Medium / Role (e.g. Oil on Linen)"
-                            className="w-full rounded-lg border border-slate-800 bg-slate-950 px-2.5 py-1.5 text-xs text-slate-300 focus:border-amber-500 focus:outline-none"
-                          />
-                        </div>
-
-                        <div className="sm:col-span-2">
-                          <input
-                            type="text"
-                            value={work.year || ''}
-                            onChange={(e) =>
-                              handleUpdatePortfolioItem(work.id, { year: e.target.value })
-                            }
-                            placeholder="Year"
-                            className="w-full rounded-lg border border-slate-800 bg-slate-950 px-2 py-1.5 text-xs font-mono text-amber-300 focus:border-amber-500 focus:outline-none"
-                          />
-                        </div>
-                      </div>
-
-                      <div className="flex items-center gap-2">
-                        <input
-                          type="url"
-                          value={work.imageUrl}
-                          onChange={(e) =>
-                            handleUpdatePortfolioItem(work.id, { imageUrl: e.target.value })
-                          }
-                          placeholder="Image URL (https://...) or click Upload File"
-                          className="flex-1 rounded-lg border border-slate-800 bg-slate-950 px-2.5 py-1 text-[11px] text-slate-300 focus:border-amber-500 focus:outline-none"
-                        />
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setUploadingPortfolioItemId(work.id);
-                            portfolioFileInputRef.current?.click();
-                          }}
-                          className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] font-semibold text-amber-300 border border-slate-700 shrink-0 transition"
-                        >
-                          Upload File
-                        </button>
-                      </div>
-                    </div>
-
-                    {/* Right: Dedicated Delete Action Column (aligned with Passions & Education) */}
-                    <div className="sm:col-span-1 flex justify-end items-center">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-amber-300">
+                        <Award className="h-3 w-3 text-amber-400" />
+                        <span>Creative Work</span>
+                      </span>
                       <button
                         type="button"
                         onClick={() => handleRemovePortfolioItem(work.id)}
-                        className="p-1.5 rounded-lg text-rose-400 hover:text-rose-300 hover:bg-rose-950/50 border border-transparent hover:border-rose-500/30 transition"
+                        className="p-1 rounded-lg text-rose-400 hover:bg-rose-950/50 transition"
                         title="Delete portfolio work"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>
                     </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-center">
+                      <div className="sm:col-span-2 flex items-center gap-2.5">
+                        <div
+                          onClick={() => {
+                            setUploadingPortfolioItemId(work.id);
+                            portfolioFileInputRef.current?.click();
+                          }}
+                          className="relative h-14 w-16 rounded-lg overflow-hidden bg-slate-950 border border-slate-700 hover:border-amber-500/60 shrink-0 group cursor-pointer flex items-center justify-center transition"
+                          title="Click to upload artwork image"
+                        >
+                          {work.imageUrl ? (
+                            <img
+                              src={work.imageUrl}
+                              alt={work.title || 'Portfolio preview'}
+                              referrerPolicy="no-referrer"
+                              className="h-full w-full object-cover"
+                            />
+                          ) : (
+                            <div className="flex flex-col items-center justify-center text-[9px] text-slate-500 group-hover:text-amber-300 transition">
+                              <Upload className="h-3.5 w-3.5 mb-0.5 text-amber-400/80" />
+                              <span>Image</span>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="sm:col-span-10 space-y-2 min-w-0">
+                        <div className="grid grid-cols-1 sm:grid-cols-12 gap-2">
+                          <div className="sm:col-span-4">
+                            <select
+                              value={work.discipline}
+                              onChange={(e) =>
+                                handleUpdatePortfolioItem(work.id, {
+                                  discipline: e.target.value as any,
+                                })
+                              }
+                              className="w-full rounded-lg border border-slate-800 bg-slate-950 px-2.5 py-1.5 text-xs font-mono text-amber-300 focus:border-amber-500 focus:outline-none"
+                            >
+                              <option value="painter">🎨 Visual Art</option>
+                              <option value="dancer">🩰 Dance</option>
+                              <option value="actor">🎭 Film & Stage</option>
+                              <option value="photographer">📷 Photography</option>
+                              <option value="musician">🎹 Music</option>
+                              <option value="creative">✨ Creative</option>
+                            </select>
+                          </div>
+                          <div className="sm:col-span-4">
+                            <input
+                              type="text"
+                              value={work.title}
+                              onChange={(e) =>
+                                handleUpdatePortfolioItem(work.id, { title: e.target.value })
+                              }
+                              placeholder="Title"
+                              className="w-full rounded-lg border border-slate-800 bg-slate-950 px-2.5 py-1.5 text-xs font-semibold text-white focus:border-amber-500 focus:outline-none"
+                            />
+                          </div>
+                          <div className="sm:col-span-4 flex items-center gap-1.5">
+                            <input
+                              type="text"
+                              value={work.mediumOrRole || ''}
+                              onChange={(e) =>
+                                handleUpdatePortfolioItem(work.id, { mediumOrRole: e.target.value })
+                              }
+                              placeholder="Medium / Role"
+                              className="flex-1 min-w-0 rounded-lg border border-slate-800 bg-slate-950 px-2.5 py-1.5 text-xs text-slate-300 focus:border-amber-500 focus:outline-none"
+                            />
+                            <input
+                              type="text"
+                              value={work.year || ''}
+                              onChange={(e) =>
+                                handleUpdatePortfolioItem(work.id, { year: e.target.value })
+                              }
+                              placeholder="Year"
+                              className="w-16 rounded-lg border border-slate-800 bg-slate-950 px-2 py-1.5 text-xs font-mono text-amber-300 focus:border-amber-500 focus:outline-none"
+                            />
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-2">
+                          <input
+                            type="url"
+                            value={work.imageUrl}
+                            onChange={(e) =>
+                              handleUpdatePortfolioItem(work.id, { imageUrl: e.target.value })
+                            }
+                            placeholder="Image URL or click Upload"
+                            className="flex-1 rounded-lg border border-slate-800 bg-slate-950 px-2.5 py-1 text-[11px] text-slate-300 focus:border-amber-500 focus:outline-none"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setUploadingPortfolioItemId(work.id);
+                              portfolioFileInputRef.current?.click();
+                            }}
+                            className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] font-semibold text-amber-300 border border-slate-700 shrink-0 transition"
+                          >
+                            Upload
+                          </button>
+                        </div>
+                      </div>
+                    </div>
                   </div>
                 ))}
               </div>
             )}
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {/* ================================================================= */}
       {/* SUB-SECTION 4: MAJOR SOCIAL MEDIA HUB (TOP 5 + DYNAMIC ADD LINES) */}
@@ -1719,7 +1704,7 @@ export const MasterProfileEditor: React.FC<MasterProfileEditorProps> = ({
               <div>
                 <h4 className="text-xs font-bold uppercase tracking-wider text-cyan-400 flex items-center gap-1.5">
                   <Globe className="h-4 w-4" />
-                  <span>Social & Messaging Accounts ({socialEntries.filter((e) => e.value?.trim()).length} Filled)</span>
+                  <span>Social & Messaging Accounts</span>
                 </h4>
                 <p className="text-[11px] text-slate-400 mt-0.5">
                   Showing your Top 5 channels by default. Use the <strong className="text-slate-200">+ Add Another Social Profile Line</strong> button at the bottom of the section to add more platforms or multiple profiles for the same network.

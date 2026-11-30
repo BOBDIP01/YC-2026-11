@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { MasterProfile, DigitalCard, CRMContact } from '../types';
+import { saveOrShareFile } from '../utils/vcard';
 import {
   ShieldCheck,
   Lock,
@@ -63,15 +64,11 @@ export const ComplianceView: React.FC<ComplianceViewProps> = ({
       auditHash: `SHA256-${Math.random().toString(36).substring(2)}${Date.now()}`,
     };
 
-    const blob = new Blob([JSON.stringify(fullArchive, null, 2)], {
-      type: 'application/json',
-    });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `youconnect_data_archive_${profile.name.replace(/\s+/g, '_')}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
+    void saveOrShareFile(
+      `youconnect_data_archive_${profile.name.replace(/\s+/g, '_')}.json`,
+      JSON.stringify(fullArchive, null, 2),
+      'application/json'
+    );
   };
 
   // KYC Verification Simulation

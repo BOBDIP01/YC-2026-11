@@ -42,6 +42,7 @@ import {
   ScanLine,
   Send,
   CreditCard,
+  MoreHorizontal,
 } from 'lucide-react';
 
 interface RubricaViewProps {
@@ -64,6 +65,7 @@ export const RubricaView: React.FC<RubricaViewProps> = ({
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('list');
 
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+  const [isActionsMenuOpen, setIsActionsMenuOpen] = useState(false);
   const [isPromoteModalOpen, setIsPromoteModalOpen] = useState(false);
   const [contactToPromote, setContactToPromote] = useState<CRMContact | null>(null);
   const [promoteForm, setPromoteForm] = useState({
@@ -306,7 +308,7 @@ export const RubricaView: React.FC<RubricaViewProps> = ({
           status: p.status || 'new',
           tags: p.tags || ['CSV Import'],
           createdAt: new Date().toISOString(),
-          avatarUrl: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=200&auto=format&fit=crop&q=80',
+          avatarUrl: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=200&fm=jpg&fit=crop&q=80',
         }));
 
         onUpdateContacts([...newItems, ...contacts]);
@@ -346,7 +348,7 @@ export const RubricaView: React.FC<RubricaViewProps> = ({
           status: 'new',
           tags: ['vCard (.vcf)'],
           createdAt: new Date().toISOString(),
-          avatarUrl: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=200&auto=format&fit=crop&q=80',
+          avatarUrl: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=200&fm=jpg&fit=crop&q=80',
         }));
 
         onUpdateContacts([...newItems, ...contacts]);
@@ -490,7 +492,7 @@ export const RubricaView: React.FC<RubricaViewProps> = ({
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
       avatarUrl:
-        'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=200&auto=format&fit=crop&q=80',
+        'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=200&fm=jpg&fit=crop&q=80',
     };
 
     onAddContact(newContact);
@@ -608,7 +610,7 @@ export const RubricaView: React.FC<RubricaViewProps> = ({
         ],
         createdAt: new Date().toISOString(),
         updatedAt: new Date().toISOString(),
-        avatarUrl: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=400&auto=format&fit=crop&q=80',
+        avatarUrl: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=400&fm=jpg&fit=crop&q=80',
       },
     ];
     const tapped = sampleIncomingContacts[0];
@@ -650,94 +652,100 @@ export const RubricaView: React.FC<RubricaViewProps> = ({
           </div>
         </div>
 
-        {/* Global Rubrica Actions */}
-        <div className="flex flex-wrap items-center gap-2">
-          {/* Scan Incoming NFC Contact Tag */}
-          <button
-            type="button"
-            onClick={handleScanIncomingNfcContact}
-            className="h-9 px-3.5 rounded-xl border border-cyan-500/40 bg-cyan-950/50 text-xs font-semibold text-cyan-300 inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 transition-colors hover:bg-cyan-900/60 hover:text-white"
-            title="Read another person's NFC business card into your Contacts"
-          >
-            <ScanLine className="h-3.5 w-3.5 text-cyan-400 shrink-0" />
-            <span>Scan NFC Contact</span>
-          </button>
-
-          {/* Upload / Import Menu Button */}
-          <button
-            type="button"
-            onClick={() => setIsImportModalOpen(true)}
-            className="h-9 px-3.5 rounded-xl border border-slate-700 bg-slate-900/90 text-xs font-semibold text-slate-200 inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 transition-colors hover:bg-slate-800 hover:text-white"
-          >
-            <Upload className="h-3.5 w-3.5 text-indigo-400 shrink-0" />
-            <span>Upload Contacts</span>
-          </button>
-
-          {/* Export vCard */}
-          <button
-            type="button"
-            onClick={() => exportContactsToVCF(filteredContacts)}
-            className="h-9 px-3.5 rounded-xl border border-slate-700 bg-slate-900/90 text-xs font-semibold text-slate-200 inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 transition-colors hover:bg-slate-800 hover:text-white"
-            title="Export standard vCard (.vcf) address book"
-          >
-            <Download className="h-3.5 w-3.5 text-cyan-400 shrink-0" />
-            <span>Export vCard (.vcf)</span>
-          </button>
-
-          {/* Export CSV */}
-          <button
-            type="button"
-            onClick={() => exportContactsToCSV(filteredContacts)}
-            className="h-9 px-3.5 rounded-xl border border-slate-700 bg-slate-900/90 text-xs font-semibold text-slate-200 inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 transition-colors hover:bg-slate-800 hover:text-white"
-            title="Export CSV spreadsheet"
-          >
-            <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
-            <span>Export CSV</span>
-          </button>
-
-          {/* Add New Contact */}
+        {/* Minimalist Contacts Actions: Primary + Add and Compact Overflow Menu */}
+        <div className="relative flex items-center gap-2 shrink-0">
           <button
             type="button"
             onClick={() => setIsAddModalOpen(true)}
-            className="h-9 px-3.5 rounded-xl bg-indigo-600 text-xs font-semibold text-white inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 shadow-sm transition-all hover:bg-indigo-500"
+            className="h-9 px-3.5 rounded-xl bg-indigo-600 text-xs font-semibold text-white inline-flex items-center justify-center gap-1.5 whitespace-nowrap shadow-sm transition hover:bg-indigo-500"
           >
             <UserPlus className="h-3.5 w-3.5 shrink-0" />
-            <span>Add Contact</span>
+            <span>Add</span>
           </button>
+
+          <button
+            type="button"
+            onClick={() => setIsActionsMenuOpen((prev) => !prev)}
+            className="h-9 w-9 rounded-xl border border-slate-700 bg-slate-900/90 text-slate-300 hover:bg-slate-800 hover:text-white inline-flex items-center justify-center transition"
+            title="More Contact Actions (Scan NFC, Import, Export)"
+            aria-label="More Contact Actions"
+          >
+            <MoreHorizontal className="h-4 w-4" />
+          </button>
+
+          {isActionsMenuOpen && (
+            <>
+              <div
+                className="fixed inset-0 z-30"
+                onClick={() => setIsActionsMenuOpen(false)}
+              />
+              <div className="absolute right-0 top-full mt-2 w-48 rounded-xl border border-slate-700 bg-slate-950 shadow-2xl p-1.5 z-40 space-y-0.5 text-xs">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsActionsMenuOpen(false);
+                    handleScanIncomingNfcContact();
+                  }}
+                  className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-slate-200 hover:bg-slate-800 transition text-left"
+                >
+                  <ScanLine className="h-3.5 w-3.5 text-cyan-400 shrink-0" />
+                  <span>Scan NFC Contact</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsActionsMenuOpen(false);
+                    setIsImportModalOpen(true);
+                  }}
+                  className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-slate-200 hover:bg-slate-800 transition text-left"
+                >
+                  <Upload className="h-3.5 w-3.5 text-indigo-400 shrink-0" />
+                  <span>Import Contacts</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsActionsMenuOpen(false);
+                    exportContactsToVCF(filteredContacts);
+                  }}
+                  className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-slate-200 hover:bg-slate-800 transition text-left"
+                >
+                  <Download className="h-3.5 w-3.5 text-cyan-400 shrink-0" />
+                  <span>Export vCard (.vcf)</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsActionsMenuOpen(false);
+                    exportContactsToCSV(filteredContacts);
+                  }}
+                  className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-slate-200 hover:bg-slate-800 transition text-left"
+                >
+                  <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
+                  <span>Export CSV</span>
+                </button>
+              </div>
+            </>
+          )}
         </div>
       </div>
 
-      {/* Emergency Contact Quick Access Banner (if any configured) */}
+      {/* Minimalist Emergency Contact Indicator */}
       {counts.emergency > 0 && (
-        <div className="mb-6 rounded-2xl border border-rose-500/30 bg-gradient-to-r from-rose-950/40 via-slate-900/60 to-slate-950 p-4">
-          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-            <div className="flex items-center gap-3">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-rose-500/20 text-rose-400 border border-rose-500/30">
-                <ShieldAlert className="h-5 w-5" />
-              </div>
-              <div>
-                <div className="flex items-center gap-2">
-                  <span className="font-semibold text-white text-sm">
-                    Emergency (ICE) Contacts Configured
-                  </span>
-                  <span className="rounded-full bg-rose-500/20 border border-rose-500/30 px-2 py-0.5 text-[10px] font-semibold text-rose-300">
-                    {counts.emergency} Active
-                  </span>
-                </div>
-                <p className="text-xs text-slate-400 mt-0.5">
-                  Designated emergency contacts are accessible for urgent calling and medical assistance.
-                </p>
-              </div>
-            </div>
-
-            <button
-              onClick={() => setSelectedCategory('emergency')}
-              className="flex items-center gap-1.5 rounded-lg border border-rose-500/40 bg-rose-600/20 px-3 py-1.5 text-xs font-medium text-rose-300 transition-colors hover:bg-rose-600/40 hover:text-white shrink-0"
-            >
-              <Heart className="h-3.5 w-3.5" />
-              <span>View Emergency Contacts</span>
-            </button>
+        <div className="mb-4 flex items-center justify-between gap-2 rounded-xl border border-rose-500/25 bg-rose-950/20 px-3 py-2 text-xs">
+          <div className="flex items-center gap-2 min-w-0">
+            <ShieldAlert className="h-3.5 w-3.5 text-rose-400 shrink-0" />
+            <span className="font-medium text-rose-200 truncate">
+              Emergency Contacts ({counts.emergency})
+            </span>
           </div>
+          <button
+            type="button"
+            onClick={() => setSelectedCategory('emergency')}
+            className="text-xs font-semibold text-rose-300 hover:text-white transition shrink-0"
+          >
+            View &rarr;
+          </button>
         </div>
       )}
 
@@ -1006,7 +1014,7 @@ export const RubricaView: React.FC<RubricaViewProps> = ({
                           <img
                             src={
                               contact.avatarUrl ||
-                              'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=200&auto=format&fit=crop&q=80'
+                              'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=200&fm=jpg&fit=crop&q=80'
                             }
                             alt={contact.name}
                             className="h-8 w-8 rounded-full object-cover ring-1 ring-slate-700 shrink-0"
@@ -1226,17 +1234,6 @@ export const RubricaView: React.FC<RubricaViewProps> = ({
                         {contact.category || 'personal'}
                       </span>
                     </div>
-
-                    {/* Selective Sharing Sync Status */}
-                    {contact.selectiveSyncInfo?.isSynced && (
-                      <span
-                        className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 border border-emerald-500/20 px-2 py-0.5 text-[10px] font-medium text-emerald-400"
-                        title={`Synced from ${contact.selectiveSyncInfo.senderCircle}: ${contact.selectiveSyncInfo.sharedFieldsList.join(', ')}`}
-                      >
-                        <ShieldCheck className="h-3 w-3" />
-                        <span>Sync v{contact.selectiveSyncInfo.version || 1}</span>
-                      </span>
-                    )}
                   </div>
 
                   {/* Contact Identity */}
@@ -1244,7 +1241,7 @@ export const RubricaView: React.FC<RubricaViewProps> = ({
                     <img
                       src={
                         contact.avatarUrl ||
-                        'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=200&auto=format&fit=crop&q=80'
+                        'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=200&fm=jpg&fit=crop&q=80'
                       }
                       alt={contact.name}
                       className="h-12 w-12 rounded-full object-cover ring-1 ring-slate-700 shrink-0"
@@ -1268,28 +1265,6 @@ export const RubricaView: React.FC<RubricaViewProps> = ({
                       )}
                     </div>
                   </div>
-
-                  {/* Selective Sync Fields pill list */}
-                  {contact.selectiveSyncInfo?.isSynced && (
-                    <div className="mb-3 rounded-lg bg-slate-950/60 border border-slate-800/80 px-2.5 py-1.5 text-[11px] text-slate-400">
-                      <div className="flex items-center justify-between text-[10px] text-slate-400 mb-1">
-                        <span className="font-medium text-slate-300">Selective Sharing Received:</span>
-                        <span className="text-[10px] text-emerald-400/90 font-mono">
-                          {contact.selectiveSyncInfo.sharedFieldsList.length} fields
-                        </span>
-                      </div>
-                      <div className="flex flex-wrap gap-1">
-                        {contact.selectiveSyncInfo.sharedFieldsList.slice(0, 4).map((f, i) => (
-                          <span
-                            key={i}
-                            className="rounded bg-slate-900 px-1.5 py-0.5 text-[10px] font-mono text-slate-300 border border-slate-800"
-                          >
-                            {f}
-                          </span>
-                        ))}
-                      </div>
-                    </div>
-                  )}
 
                   {/* Contact channels */}
                   <div className="space-y-1.5 text-xs text-slate-300 mb-4">
@@ -1641,7 +1616,7 @@ export const RubricaView: React.FC<RubricaViewProps> = ({
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
                   <label className="block text-xs font-medium text-slate-300 mb-1">
-                    Name (First Name) <span className="text-rose-400 font-bold">*</span>
+                    First Name <span className="text-rose-400 font-bold">*</span>
                   </label>
                   <input
                     type="text"
@@ -1657,7 +1632,7 @@ export const RubricaView: React.FC<RubricaViewProps> = ({
 
                 <div>
                   <label className="block text-xs font-medium text-slate-300 mb-1">
-                    Last Name (Surname) <span className="text-rose-400 font-bold">*</span>
+                    Last Name <span className="text-rose-400 font-bold">*</span>
                   </label>
                   <input
                     type="text"
@@ -1685,7 +1660,7 @@ export const RubricaView: React.FC<RubricaViewProps> = ({
                   >
                     <option value="personal">Personal / Friends</option>
                     <option value="family">Family Circle</option>
-                    <option value="club">Club & Sports (Golf, Soccer, Padel)</option>
+                    <option value="club">Club & Sports</option>
                     <option value="business">Business / Professional</option>
                     <option value="other">Other</option>
                   </select>
@@ -1836,14 +1811,14 @@ export const RubricaView: React.FC<RubricaViewProps> = ({
                       />
                       <div className="flex items-center gap-1.5">
                         <ShieldAlert className="h-3.5 w-3.5 text-rose-400" />
-                        <span>Emergency (ICE) Contact</span>
+                        <span>Emergency Contact</span>
                       </div>
                     </label>
 
                     {newContactForm.isEmergencyContact && (
                       <div className="sm:col-span-2 pt-2 border-t border-slate-800">
                         <label className="block text-[11px] font-medium text-rose-300 mb-1">
-                          Emergency Relationship (e.g. Sister, Doctor, Spouse)
+                          Emergency Relationship
                         </label>
                         <input
                           type="text"
@@ -2074,7 +2049,7 @@ export const RubricaView: React.FC<RubricaViewProps> = ({
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                     <div>
                       <label className="block text-[11px] font-medium text-slate-300 mb-1">
-                        Passions & Sports (comma-separated)
+                        Passions & Sports
                       </label>
                       <input
                         type="text"

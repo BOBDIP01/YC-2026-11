@@ -1,0 +1,58 @@
+{
+  "appId": "com.youconnect.app",
+  "appName": "YouConnect",
+  "webDir": "dist",
+  "server": {
+    "androidScheme": "https",
+    "iosScheme": "capacitor",
+    "cleartext": false,
+    "allowNavigation": [
+      "youconnect.app",
+      "*.youconnect.app",
+      "*.firebaseapp.com"
+    ]
+  },
+  "plugins": {
+    "SplashScreen": {
+      "launchShowDuration": 1500,
+      "launchAutoHide": true,
+      "backgroundColor": "#090D16",
+      "androidSplashResourceName": "splash",
+      "androidScaleType": "CENTER_CROP",
+      "showSpinner": false
+    },
+    "CapacitorNfc": {
+      "keepSessionAlive": false
+    }
+  },
+  "ios": {
+    "contentInset": "automatic",
+    "initialFocus": false,
+    "preferredContentMode": "mobile",
+    "webContentsDebuggingEnabled": true,
+    "infoPlist": {
+      "ITSAppUsesNonExemptEncryption": false,
+      "NSAppTransportSecurity": {
+        "NSAllowsLocalNetworking": true
+      },
+      "NSCameraUsageDescription": "YouConnect uses the camera to scan QR business cards, capture identity documents, and take live biometric selfies for optional KYC verification.",
+      "NSPhotoLibraryUsageDescription": "YouConnect accesses your photo library so you can upload profile headshots, company logos, and creative portfolio images to your digital business cards.",
+      "NSPhotoLibraryAddUsageDescription": "YouConnect saves exported QR codes and digital business card passes to your photo library.",
+      "NFCReaderUsageDescription": "YouConnect uses NFC to read and write NDEF vCard and Universal Link records on physical NFC business cards.",
+      "com.apple.developer.nfc.readersession.iso7816.select-identifiers": [
+        "D2760000850101",
+        "D2760000850100"
+      ]
+    }
+  },
+  "android": {
+    "allowMixedContent": false,
+    "captureInput": true,
+    "permissions": [
+      "android.permission.NFC",
+      "android.permission.CAMERA",
+      "android.permission.INTERNET",
+      "com.android.vending.BILLING"
+    ]
+  }
+}

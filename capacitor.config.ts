@@ -14,6 +14,7 @@ const config: CapacitorConfig = {
   webDir: 'dist',
   server: {
     androidScheme: 'https',
+    iosScheme: 'capacitor',
     cleartext: false,
     allowNavigation: ['youconnect.app', '*.youconnect.app', '*.firebaseapp.com'],
   },
@@ -26,24 +27,20 @@ const config: CapacitorConfig = {
       androidScaleType: 'CENTER_CROP',
       showSpinner: false,
     },
-    StatusBar: {
-      style: 'DARK',
-      backgroundColor: '#090D16',
-    },
-    FirebaseAuthentication: {
-      skipNativeAuth: false,
-      providers: ['apple.com', 'google.com', 'password'],
-    },
     CapacitorNfc: {
       keepSessionAlive: false,
     },
   },
   ios: {
-    contentInset: 'always',
+    contentInset: 'automatic',
+    initialFocus: false,
     preferredContentMode: 'mobile',
-    scheme: 'YouConnect',
+    webContentsDebuggingEnabled: true,
     infoPlist: {
       ITSAppUsesNonExemptEncryption: false,
+      NSAppTransportSecurity: {
+        NSAllowsLocalNetworking: true,
+      },
       NSCameraUsageDescription:
         'YouConnect uses the camera to scan QR business cards, capture identity documents, and take live biometric selfies for optional KYC verification.',
       NSPhotoLibraryUsageDescription:

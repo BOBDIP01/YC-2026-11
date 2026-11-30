@@ -12,6 +12,8 @@ import {
   Coins,
   Lock,
   UserPlus,
+  LogOut,
+  User,
 } from 'lucide-react';
 
 interface NavbarProps {
@@ -27,6 +29,8 @@ interface NavbarProps {
   onOpenSubscriptionModal: (reason?: string) => void;
   onOpenAuthModal?: (mode?: 'signin' | 'signon') => void;
   authUser?: { uid: string; email: string; displayName?: string; firstName?: string } | null;
+  onSignOut?: () => void | Promise<void>;
+  isSigningOut?: boolean;
 }
 
 export const Navbar: React.FC<NavbarProps> = ({
@@ -38,6 +42,8 @@ export const Navbar: React.FC<NavbarProps> = ({
   onOpenSubscriptionModal,
   onOpenAuthModal,
   authUser,
+  onSignOut,
+  isSigningOut = false,
 }) => {
   const summary = getQuotaSummary(subscription);
 
@@ -49,6 +55,13 @@ export const Navbar: React.FC<NavbarProps> = ({
     title: string;
     locked?: boolean;
   }[] = [
+    {
+      id: 'profile',
+      label: 'Profile',
+      shortLabel: 'Profile',
+      icon: <User className="h-4 w-4 md:h-3.5 md:w-3.5 text-rose-400" />,
+      title: 'Edit your Profile (Identity, Work, Socials & Portfolio)',
+    },
     {
       id: 'studio',
       label: 'Card Hub',
@@ -146,7 +159,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 }`}
                 title={
                   authUser
-                    ? `Signed in as ${authUser.email} — Tap to manage account or sign out`
+                    ? `Signed in as ${authUser.email} — Tap to manage account`
                     : 'Sign Up (New User) or Log In with Email & Password'
                 }
               >
@@ -159,6 +172,21 @@ export const Navbar: React.FC<NavbarProps> = ({
                   {authUser
                     ? authUser.firstName || authUser.displayName?.split(' ')[0] || 'Account'
                     : 'Log In / Sign Up'}
+                </span>
+              </button>
+            )}
+
+            {authUser && onSignOut && (
+              <button
+                type="button"
+                disabled={isSigningOut}
+                onClick={() => onSignOut()}
+                className="flex items-center gap-1.5 rounded-xl border border-rose-700/50 bg-rose-950/40 hover:bg-rose-900/60 px-2.5 py-1.5 text-xs font-semibold text-rose-200 transition shadow-sm disabled:opacity-50"
+                title={`Log out of ${authUser.email}`}
+              >
+                <LogOut className="h-3.5 w-3.5 shrink-0 text-rose-400" />
+                <span className="hidden sm:inline">
+                  {isSigningOut ? 'Logging Out...' : 'Log Out'}
                 </span>
               </button>
             )}
@@ -219,7 +247,7 @@ export const Navbar: React.FC<NavbarProps> = ({
       {/* Native Mobile / Portable Device Fixed Bottom Navigation Bar */}
       <nav
         aria-label="Mobile Navigation"
-        className="md:hidden fixed bottom-0 inset-x-0 z-40 grid grid-cols-5 gap-1 px-2 pt-1.5 pb-[calc(env(safe-area-inset-bottom,0px)+0.375rem)] border-t border-slate-800/90 bg-slate-950/95 backdrop-blur-xl shadow-[0_-10px_28px_rgba(0,0,0,0.65)]"
+        className="md:hidden fixed bottom-0 inset-x-0 z-40 grid grid-cols-6 gap-0.5 px-1.5 pt-1.5 pb-[calc(env(safe-area-inset-bottom,0px)+0.375rem)] border-t border-slate-800/90 bg-slate-950/95 backdrop-blur-xl shadow-[0_-10px_28px_rgba(0,0,0,0.65)]"
       >
         {navItems.map((item) => {
           const isActive = activeTab === item.id;

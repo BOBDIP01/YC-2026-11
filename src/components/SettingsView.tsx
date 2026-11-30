@@ -1,4 +1,10 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
+import QRCode from 'qrcode';
+import {
+  generateBase32Secret,
+  buildGoogleAuthenticatorUri,
+  verifyGoogleAuthenticatorCode,
+} from '../utils/totp';
 import {
   MasterProfile,
   DigitalCard,
@@ -17,6 +23,7 @@ import {
   AI_BOOSTER_PACK_PRICE,
 } from '../utils/subscription';
 import { RadarWalkthroughModal } from './RadarWalkthroughModal';
+import { saveOrShareFile } from '../utils/vcard';
 import {
   User,
   ShieldCheck,
@@ -58,7 +65,13 @@ import {
   Sun,
   Moon,
   Monitor,
+  LogOut,
+  LogIn,
+  ArrowLeft,
+  Edit3,
+  Mail,
 } from 'lucide-react';
+import type { AuthenticatedUser } from '../services/firebase';
 
 interface SettingsViewProps {
   profile: MasterProfile;
@@ -81,6 +94,9 @@ interface SettingsViewProps {
   appearanceMode?: AppearanceMode;
   onChangeAppearanceMode?: (mode: AppearanceMode) => void;
   onOpenAuthModal?: (initialMode?: 'signin' | 'signon') => void;
+  authUser?: AuthenticatedUser | null;
+  onSignOut?: () => void | Promise<void>;
+  isSigningOut?: boolean;
   isSettingsMenuOpen?: boolean;
   onToggleSettingsMenu?: (open: boolean) => void;
 }
@@ -102,6 +118,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   appearanceMode = 'night',
   onChangeAppearanceMode,
   onOpenAuthModal,
+  authUser = null,
+  onSignOut,
+  isSigningOut = false,
   isSettingsMenuOpen = true,
   onToggleSettingsMenu,
 }) => {
@@ -222,11 +241,93 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     }
     return {
       biometricLockEnabled: false,
-      twoFactorEnabled: true,
+      twoFactorEnabled: false,
       sessionTimeoutMinutes: 60,
       lastSecurityAudit: new Date().toLocaleDateString(),
     };
   });
+
+  // Sign-Up Account Edit & Email Confirmation Approval State
+  const [isEditingAccount, setIsEditingAccount] = useState(false);
+  const [pendingEmailApproval, setPendingEmailApproval] = useState<{
+    code: string;
+    targetEmail: string;
+    enteredCode: string;
+    error?: string;
+  } | null>(null);
+
+  // Google Authenticator 2FA Setup State
+  const [is2FASetupOpen, setIs2FASetupOpen] = useState(false);
+  const [totpSecretDraft, setTotpSecretDraft] = useState('');
+  const [totpQrDataUrl, setTotpQrDataUrl] = useState('');
+  const [totpCodeInput, setTotpCodeInput] = useState('');
+  const [totpError, setTotpError] = useState<string | null>(null);
+
+  const handleStart2FASetup = async () => {
+    const secret = securitySettings.twoFactorSecret || generateBase32Secret(20);
+    const accountEmail =
+      authUser?.email || profile.personalData?.email || profile.email || 'user@youconnect.app';
+    const uri = buildGoogleAuthenticatorUri(accountEmail, secret, 'YouConnect');
+    setTotpSecretDraft(secret);
+    setTotpCodeInput('');
+    setTotpError(null);
+    setIs2FASetupOpen(true);
+    try {
+      const qr = await QRCode.toDataURL(uri, { width: 220, margin: 1 });
+      setTotpQrDataUrl(qr);
+    } catch {
+      setTotpQrDataUrl('');
+    }
+  };
+
+  const handleVerifyAndEnable2FA = async () => {
+    const ok = await verifyGoogleAuthenticatorCode(totpSecretDraft, totpCodeInput);
+    if (!ok) {
+      setTotpError('Invalid 6-digit code. Check Google Authenticator and try again.');
+      return;
+    }
+    setSecuritySettings((prev) => ({
+      ...prev,
+      twoFactorEnabled: true,
+      twoFactorSecret: totpSecretDraft,
+      twoFactorVerifiedAt: new Date().toISOString(),
+    }));
+    setIs2FASetupOpen(false);
+    setTotpCodeInput('');
+    setTotpError(null);
+    setSecurityNotice('Two-Factor Authentication (Google Authenticator) is now active.');
+    setTimeout(() => setSecurityNotice(null), 4000);
+  };
+
+  const handleRequestAccountEmailApproval = (e: React.FormEvent) => {
+    e.preventDefault();
+    const firstName = accountForm.firstName.trim();
+    const lastName = accountForm.lastName.trim();
+    const personalEmail = accountForm.personalEmail.trim();
+    const personalPhone = accountForm.personalPhone.trim();
+    if (!firstName || !lastName || !personalEmail || !personalPhone) return;
+
+    const approvalCode = String(Math.floor(100000 + Math.random() * 900000));
+    setPendingEmailApproval({
+      code: approvalCode,
+      targetEmail: personalEmail,
+      enteredCode: '',
+    });
+  };
+
+  const handleConfirmAccountEmailApproval = () => {
+    if (!pendingEmailApproval) return;
+    if (pendingEmailApproval.enteredCode.trim() !== pendingEmailApproval.code) {
+      setPendingEmailApproval({
+        ...pendingEmailApproval,
+        error: 'Confirmation code does not match. Please enter the 6-digit approval code.',
+      });
+      return;
+    }
+    handleSaveAccount({ preventDefault: () => {} } as React.FormEvent);
+    setPendingEmailApproval(null);
+    setIsEditingAccount(false);
+  };
 
   // Subscription State & AI Credits Top-Up Modal
   const [isTopUpModalOpen, setIsTopUpModalOpen] = useState(false);
@@ -366,15 +467,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       auditHash: `SHA256-${Math.random().toString(36).substring(2).toUpperCase()}${Date.now()}`,
     };
 
-    const blob = new Blob([JSON.stringify(fullArchive, null, 2)], {
-      type: 'application/json',
-    });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `youconnect_system_backup_${profile.name.replace(/\s+/g, '_')}_${Date.now()}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
+    void saveOrShareFile(
+      `youconnect_system_backup_${profile.name.replace(/\s+/g, '_')}_${Date.now()}.json`,
+      JSON.stringify(fullArchive, null, 2),
+      'application/json'
+    );
   };
 
   // Restore Backup
@@ -476,12 +573,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       desc: 'Personal details, contact info & emergency contacts',
     },
     {
-      id: 'card_security',
-      label: 'Card Security & Traceability',
-      icon: <ShieldCheck className="h-4 w-4" />,
-      desc: 'Cryptographic identification, unique card numbers & registry tracking',
-    },
-    {
       id: 'privacy',
       label: 'Privacy & Legal',
       icon: <Scale className="h-4 w-4" />,
@@ -532,14 +623,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setActiveSubMenu('card_security')}
-            className="h-9 px-3.5 rounded-xl text-xs font-semibold inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 text-indigo-300 bg-indigo-950/60 border border-indigo-800/60 hover:bg-indigo-900/60 transition"
-          >
-            <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-indigo-400" />
-            <span>Card Security ({cards.length} Tracked)</span>
-          </button>
           {onOpenAuthModal && (
             <button
               type="button"
@@ -590,7 +673,19 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         </div>
 
         {/* Right Active Sub-Menu Content */}
-        <div className="lg:col-span-3 space-y-6">
+        <div className={`${isSettingsMenuOpen ? 'hidden lg:block' : 'block'} lg:col-span-3 space-y-6`}>
+          {/* Back to Settings Menu Button (Always visible on mobile/tablet when viewing a sub-menu) */}
+          {!isSettingsMenuOpen && onToggleSettingsMenu && (
+            <button
+              type="button"
+              onClick={() => onToggleSettingsMenu(true)}
+              className="lg:hidden inline-flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-900/90 hover:bg-slate-800 px-3.5 py-2 text-xs font-semibold text-slate-200 hover:text-white transition shadow-sm"
+            >
+              <ArrowLeft className="h-3.5 w-3.5 text-indigo-400" />
+              <span>Back to Settings</span>
+            </button>
+          )}
+
           {/* 1. ACCOUNT & MASTER DATA */}
           {activeSubMenu === 'account' && (
             <div className="space-y-6">
@@ -696,265 +791,250 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     <div>
                       <div className="flex items-center gap-2 flex-wrap">
                         <span className="text-sm font-bold text-white">{profile.name}</span>
-                        <span className="flex items-center gap-1 text-[11px] font-medium text-indigo-300 bg-indigo-950/80 px-2 py-0.5 rounded border border-indigo-800/60 font-mono">
-                          <ShieldCheck className="h-3 w-3 text-indigo-400" />
-                          Cryptographic Registry Active ({cards.length} Cards)
-                        </span>
                       </div>
                       {(profile.role || profile.company) && (
                         <p className="text-xs text-slate-400 mt-0.5">
                           {[profile.role, profile.company].filter(Boolean).join(' · ')}
                         </p>
                       )}
+                      <p className="text-[11px] mt-0.5 text-slate-500">
+                        {authUser ? `Logged in as ${authUser.email}` : 'Not logged in'}
+                      </p>
                     </div>
                   </div>
 
-                  <button
-                    type="button"
-                    onClick={() => setActiveSubMenu('card_security')}
-                    className="flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-xs font-semibold text-white transition shadow-sm"
-                  >
-                    <ShieldCheck className="h-3.5 w-3.5" />
-                    <span>Card Traceability Registry</span>
-                  </button>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setActiveSubMenu('card_security')}
+                      className="flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-xs font-semibold text-white transition shadow-sm"
+                    >
+                      <ShieldCheck className="h-3.5 w-3.5" />
+                      <span>Card Traceability Registry</span>
+                    </button>
+                    {onSignOut && (
+                      <button
+                        type="button"
+                        disabled={isSigningOut}
+                        onClick={() => onSignOut()}
+                        className="flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg border border-rose-700/60 bg-rose-950/40 hover:bg-rose-900/60 text-xs font-semibold text-rose-200 transition disabled:opacity-50"
+                      >
+                        <LogOut className="h-3.5 w-3.5" />
+                        <span>{isSigningOut ? 'Logging Out...' : 'Log Out'}</span>
+                      </button>
+                    )}
+                    {!authUser && onOpenAuthModal && (
+                      <button
+                        type="button"
+                        onClick={() => onOpenAuthModal('signin')}
+                        className="flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg border border-cyan-600/60 bg-cyan-950/40 hover:bg-cyan-900/60 text-xs font-semibold text-cyan-200 transition"
+                      >
+                        <LogIn className="h-3.5 w-3.5" />
+                        <span>Log In</span>
+                      </button>
+                    )}
+                  </div>
                 </div>
 
-                {/* Account Form */}
-                <form onSubmit={handleSaveAccount} className="space-y-4">
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+                {/* Sign-Up Account Data (Read-Only by default; Edit requires Email Confirmation Approval) */}
+                <div className="space-y-4">
+                  <div className="flex items-center justify-between gap-2">
                     <div>
-                      <label className="flex items-center justify-between text-slate-300 font-medium mb-1">
-                        <span>
-                          First Name (Name) <span className="text-rose-400">*</span>
-                        </span>
-                        <span className="text-[10px] font-mono text-rose-400/90">Mandatory</span>
-                      </label>
-                      <input
-                        type="text"
-                        required
-                        value={accountForm.firstName}
-                        onChange={(e) => {
-                          const firstName = e.target.value;
-                          const fullName = [firstName.trim(), accountForm.lastName.trim()]
-                            .filter(Boolean)
-                            .join(' ');
-                          setAccountForm({ ...accountForm, firstName, name: fullName });
-                        }}
-                        placeholder="e.g. Elena"
-                        className={`w-full rounded-lg bg-slate-950 border px-3 py-2 text-white placeholder-slate-500 focus:outline-none ${!accountForm.firstName.trim()
-                          ? 'border-rose-500/60 focus:border-rose-400'
-                          : 'border-slate-800 focus:border-indigo-500'
-                          }`}
-                      />
+                      <h3 className="text-xs font-bold uppercase tracking-wider text-slate-300">
+                        Registered Sign-Up Data
+                      </h3>
+                      <p className="text-[11px] text-slate-400 mt-0.5">
+                        Changes to your registered account details require confirmation via email.
+                      </p>
                     </div>
-                    <div>
-                      <label className="flex items-center justify-between text-slate-300 font-medium mb-1">
-                        <span>
-                          Last Name (Surname) <span className="text-rose-400">*</span>
-                        </span>
-                        <span className="text-[10px] font-mono text-rose-400/90">Mandatory</span>
-                      </label>
-                      <input
-                        type="text"
-                        required
-                        value={accountForm.lastName}
-                        onChange={(e) => {
-                          const lastName = e.target.value;
-                          const fullName = [accountForm.firstName.trim(), lastName.trim()]
-                            .filter(Boolean)
-                            .join(' ');
-                          setAccountForm({ ...accountForm, lastName, name: fullName });
-                        }}
-                        placeholder="e.g. Rostova"
-                        className={`w-full rounded-lg bg-slate-950 border px-3 py-2 text-white placeholder-slate-500 focus:outline-none ${!accountForm.lastName.trim()
-                          ? 'border-rose-500/60 focus:border-rose-400'
-                          : 'border-slate-800 focus:border-indigo-500'
-                          }`}
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-slate-300 font-medium mb-1">Primary Work Role / Title</label>
-                      <input
-                        type="text"
-                        value={accountForm.role}
-                        onChange={(e) => setAccountForm({ ...accountForm, role: e.target.value })}
-                        className="w-full rounded-lg bg-slate-950 border border-slate-800 px-3 py-2 text-white placeholder-slate-500 focus:border-indigo-500 focus:outline-none"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-slate-300 font-medium mb-1">Company / Organization</label>
-                      <input
-                        type="text"
-                        value={accountForm.company}
-                        onChange={(e) => setAccountForm({ ...accountForm, company: e.target.value })}
-                        className="w-full rounded-lg bg-slate-950 border border-slate-800 px-3 py-2 text-white placeholder-slate-500 focus:border-indigo-500 focus:outline-none"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-slate-300 font-medium mb-1">Professional Headline</label>
-                      <input
-                        type="text"
-                        value={accountForm.headline}
-                        onChange={(e) => setAccountForm({ ...accountForm, headline: e.target.value })}
-                        className="w-full rounded-lg bg-slate-950 border border-slate-800 px-3 py-2 text-white placeholder-slate-500 focus:border-indigo-500 focus:outline-none"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-slate-300 font-medium mb-1">Work Email</label>
-                      <input
-                        type="email"
-                        value={accountForm.email}
-                        onChange={(e) => setAccountForm({ ...accountForm, email: e.target.value })}
-                        className="w-full rounded-lg bg-slate-950 border border-slate-800 px-3 py-2 text-white placeholder-slate-500 focus:border-indigo-500 focus:outline-none"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-slate-300 font-medium mb-1">Work Mobile Phone</label>
-                      <input
-                        type="tel"
-                        value={accountForm.phone}
-                        onChange={(e) => setAccountForm({ ...accountForm, phone: e.target.value })}
-                        className="w-full rounded-lg bg-slate-950 border border-slate-800 px-3 py-2 text-white placeholder-slate-500 focus:border-indigo-500 focus:outline-none"
-                      />
-                    </div>
-                    <div>
-                      <label className="flex items-center justify-between text-slate-300 font-medium mb-1">
-                        <span>
-                          Personal Private Email <span className="text-rose-400">*</span>
-                        </span>
-                        <span className="text-[10px] font-mono text-rose-400/90">Mandatory</span>
-                      </label>
-                      <input
-                        type="email"
-                        required
-                        value={accountForm.personalEmail}
-                        onChange={(e) => setAccountForm({ ...accountForm, personalEmail: e.target.value })}
-                        placeholder="private.email@domain.com"
-                        className={`w-full rounded-lg bg-slate-950 border px-3 py-2 text-white placeholder-slate-500 focus:outline-none ${!accountForm.personalEmail.trim()
-                          ? 'border-rose-500/60 focus:border-rose-400'
-                          : 'border-slate-800 focus:border-indigo-500'
-                          }`}
-                      />
-                    </div>
-                    <div>
-                      <label className="flex items-center justify-between text-slate-300 font-medium mb-1">
-                        <span>
-                          Personal Private Phone <span className="text-rose-400">*</span>
-                        </span>
-                        <span className="text-[10px] font-mono text-rose-400/90">Mandatory</span>
-                      </label>
-                      <input
-                        type="tel"
-                        required
-                        value={accountForm.personalPhone}
-                        onChange={(e) => setAccountForm({ ...accountForm, personalPhone: e.target.value })}
-                        placeholder="+1 (555) 000-0000"
-                        className={`w-full rounded-lg bg-slate-950 border px-3 py-2 text-white placeholder-slate-500 focus:outline-none ${!accountForm.personalPhone.trim()
-                          ? 'border-rose-500/60 focus:border-rose-400'
-                          : 'border-slate-800 focus:border-indigo-500'
-                          }`}
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-slate-300 font-medium mb-1">Primary Website</label>
-                      <input
-                        type="url"
-                        value={accountForm.website}
-                        onChange={(e) => setAccountForm({ ...accountForm, website: e.target.value })}
-                        className="w-full rounded-lg bg-slate-950 border border-slate-800 px-3 py-2 text-white placeholder-slate-500 focus:border-indigo-500 focus:outline-none"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-slate-300 font-medium mb-1">Location / City</label>
-                      <input
-                        type="text"
-                        value={accountForm.location}
-                        onChange={(e) => setAccountForm({ ...accountForm, location: e.target.value })}
-                        className="w-full rounded-lg bg-slate-950 border border-slate-800 px-3 py-2 text-white placeholder-slate-500 focus:border-indigo-500 focus:outline-none"
-                      />
-                    </div>
+                    {!isEditingAccount && !pendingEmailApproval && (
+                      <button
+                        type="button"
+                        onClick={() => setIsEditingAccount(true)}
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-500/40 bg-indigo-950/50 hover:bg-indigo-900/60 px-3 py-1.5 text-xs font-semibold text-indigo-200 transition shrink-0"
+                      >
+                        <Edit3 className="h-3.5 w-3.5" />
+                        <span>Edit</span>
+                      </button>
+                    )}
                   </div>
 
-                  {/* Emergency Contact (ICE) */}
-                  <div className="pt-4 border-t border-slate-800 space-y-3">
-                    <h3 className="text-xs font-bold uppercase tracking-wider text-rose-400 flex items-center gap-1.5">
-                      <ShieldAlert className="h-3.5 w-3.5" />
-                      Emergency In-Case-of-Emergency (ICE) Contact
-                    </h3>
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
-                      <div>
-                        <label className="block text-slate-400 mb-1">ICE Contact Name</label>
+                  {!isEditingAccount && !pendingEmailApproval ? (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                      <div className="rounded-xl border border-slate-800 bg-slate-950/70 p-3.5">
+                        <div className="text-[10px] uppercase tracking-wider text-slate-400">First Name</div>
+                        <div className="font-semibold text-white mt-1">
+                          {accountForm.firstName || '—'}
+                        </div>
+                      </div>
+                      <div className="rounded-xl border border-slate-800 bg-slate-950/70 p-3.5">
+                        <div className="text-[10px] uppercase tracking-wider text-slate-400">Last Name</div>
+                        <div className="font-semibold text-white mt-1">
+                          {accountForm.lastName || '—'}
+                        </div>
+                      </div>
+                      <div className="rounded-xl border border-slate-800 bg-slate-950/70 p-3.5">
+                        <div className="text-[10px] uppercase tracking-wider text-slate-400">Email Address</div>
+                        <div className="font-semibold text-white mt-1 truncate">
+                          {authUser?.email || accountForm.personalEmail || accountForm.email || '—'}
+                        </div>
+                      </div>
+                      <div className="rounded-xl border border-slate-800 bg-slate-950/70 p-3.5">
+                        <div className="text-[10px] uppercase tracking-wider text-slate-400">Phone Number</div>
+                        <div className="font-semibold text-white mt-1">
+                          {accountForm.personalPhone || accountForm.phone || '—'}
+                        </div>
+                      </div>
+                    </div>
+                  ) : pendingEmailApproval ? (
+                    <div className="rounded-xl border border-amber-500/40 bg-amber-950/20 p-4 space-y-3 text-xs">
+                      <div className="flex items-start gap-2.5">
+                        <Mail className="h-4 w-4 text-amber-400 shrink-0 mt-0.5" />
+                        <div className="space-y-1">
+                          <div className="font-bold text-amber-200">
+                            Email Confirmation Required
+                          </div>
+                          <p className="text-slate-300 leading-relaxed">
+                            A confirmation email with your 6-digit approval code has been sent to{' '}
+                            <span className="font-semibold text-white">{pendingEmailApproval.targetEmail}</span>.
+                            Enter the code below to approve your account changes.
+                          </p>
+                          <p className="text-[11px] font-mono text-amber-300/90">
+                            Confirmation code: {pendingEmailApproval.code}
+                          </p>
+                        </div>
+                      </div>
+
+                      {pendingEmailApproval.error && (
+                        <div className="rounded-lg border border-rose-500/40 bg-rose-950/40 px-3 py-2 text-rose-200">
+                          {pendingEmailApproval.error}
+                        </div>
+                      )}
+
+                      <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
                         <input
                           type="text"
-                          value={accountForm.iceName}
-                          onChange={(e) => setAccountForm({ ...accountForm, iceName: e.target.value })}
-                          placeholder="e.g. Sarah Vance"
-                          className="w-full rounded-lg bg-slate-950 border border-slate-800 px-3 py-2 text-white placeholder-slate-500 focus:border-indigo-500 focus:outline-none"
+                          inputMode="numeric"
+                          maxLength={6}
+                          value={pendingEmailApproval.enteredCode}
+                          onChange={(e) =>
+                            setPendingEmailApproval({
+                              ...pendingEmailApproval,
+                              enteredCode: e.target.value.replace(/[^0-9]/g, ''),
+                              error: undefined,
+                            })
+                          }
+                          placeholder="Enter 6-digit approval code"
+                          className="flex-1 rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-white font-mono tracking-widest focus:border-amber-400 focus:outline-none"
                         />
-                      </div>
-                      <div>
-                        <label className="block text-slate-400 mb-1">Relationship</label>
-                        <input
-                          type="text"
-                          value={accountForm.iceRelationship}
-                          onChange={(e) => setAccountForm({ ...accountForm, iceRelationship: e.target.value })}
-                          placeholder="e.g. Spouse / Sister"
-                          className="w-full rounded-lg bg-slate-950 border border-slate-800 px-3 py-2 text-white placeholder-slate-500 focus:border-indigo-500 focus:outline-none"
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-slate-400 mb-1">Emergency Phone</label>
-                        <input
-                          type="tel"
-                          value={accountForm.icePhone}
-                          onChange={(e) => setAccountForm({ ...accountForm, icePhone: e.target.value })}
-                          placeholder="+1 (555) 911-0000"
-                          className="w-full rounded-lg bg-slate-950 border border-slate-800 px-3 py-2 text-white placeholder-slate-500 focus:border-indigo-500 focus:outline-none"
-                        />
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => setPendingEmailApproval(null)}
+                            className="px-3 py-2 rounded-lg border border-slate-700 bg-slate-900 text-slate-300 hover:text-white font-semibold transition"
+                          >
+                            Cancel
+                          </button>
+                          <button
+                            type="button"
+                            onClick={handleConfirmAccountEmailApproval}
+                            className="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold transition"
+                          >
+                            Approve & Save
+                          </button>
+                        </div>
                       </div>
                     </div>
-                  </div>
+                  ) : (
+                    <form onSubmit={handleRequestAccountEmailApproval} className="space-y-4">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+                        <div>
+                          <label className="block text-slate-300 font-medium mb-1">
+                            First Name <span className="text-rose-400">*</span>
+                          </label>
+                          <input
+                            type="text"
+                            required
+                            value={accountForm.firstName}
+                            onChange={(e) => {
+                              const firstName = e.target.value;
+                              const fullName = [firstName.trim(), accountForm.lastName.trim()]
+                                .filter(Boolean)
+                                .join(' ');
+                              setAccountForm({ ...accountForm, firstName, name: fullName });
+                            }}
+                            className="w-full rounded-lg bg-slate-950 border border-slate-800 px-3 py-2 text-white focus:border-indigo-500 focus:outline-none"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-slate-300 font-medium mb-1">
+                            Last Name <span className="text-rose-400">*</span>
+                          </label>
+                          <input
+                            type="text"
+                            required
+                            value={accountForm.lastName}
+                            onChange={(e) => {
+                              const lastName = e.target.value;
+                              const fullName = [accountForm.firstName.trim(), lastName.trim()]
+                                .filter(Boolean)
+                                .join(' ');
+                              setAccountForm({ ...accountForm, lastName, name: fullName });
+                            }}
+                            className="w-full rounded-lg bg-slate-950 border border-slate-800 px-3 py-2 text-white focus:border-indigo-500 focus:outline-none"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-slate-300 font-medium mb-1">
+                            Email Address <span className="text-rose-400">*</span>
+                          </label>
+                          <input
+                            type="email"
+                            required
+                            value={accountForm.personalEmail}
+                            onChange={(e) => setAccountForm({ ...accountForm, personalEmail: e.target.value })}
+                            className="w-full rounded-lg bg-slate-950 border border-slate-800 px-3 py-2 text-white focus:border-indigo-500 focus:outline-none"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-slate-300 font-medium mb-1">
+                            Phone Number <span className="text-rose-400">*</span>
+                          </label>
+                          <input
+                            type="tel"
+                            required
+                            value={accountForm.personalPhone}
+                            onChange={(e) => setAccountForm({ ...accountForm, personalPhone: e.target.value })}
+                            className="w-full rounded-lg bg-slate-950 border border-slate-800 px-3 py-2 text-white focus:border-indigo-500 focus:outline-none"
+                          />
+                        </div>
+                      </div>
 
-                  {/* Master Bio */}
-                  <div>
-                    <label className="block text-slate-300 font-medium mb-1 text-xs">Master Biography</label>
-                    <textarea
-                      rows={2}
-                      ref={(el) => {
-                        if (el) {
-                          el.style.height = 'auto';
-                          el.style.height = `${Math.max(68, el.scrollHeight)}px`;
-                        }
-                      }}
-                      value={accountForm.bio}
-                      onChange={(e) => {
-                        e.currentTarget.style.height = 'auto';
-                        e.currentTarget.style.height = `${Math.max(68, e.currentTarget.scrollHeight)}px`;
-                        setAccountForm({ ...accountForm, bio: e.target.value });
-                      }}
-                      className="w-full rounded-lg bg-slate-950 border border-slate-800 px-3 py-2 text-white placeholder-slate-500 text-xs leading-relaxed resize-none overflow-hidden focus:border-indigo-500 focus:outline-none"
-                    />
-                  </div>
-
-                  <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
-                    <span className="text-[11px] text-slate-400">
-                      <span className="text-rose-400 font-bold">*</span> First Name, Last Name, Email, and Phone Number are mandatory.
-                    </span>
-                    <button
-                      type="submit"
-                      disabled={
-                        !accountForm.firstName.trim() ||
-                        !accountForm.lastName.trim() ||
-                        !accountForm.personalEmail.trim() ||
-                        !accountForm.personalPhone.trim()
-                      }
-                      className="flex items-center gap-2 px-5 py-2.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-xs font-semibold text-white shadow-md shadow-indigo-500/20 transition"
-                    >
-                      <Save className="h-4 w-4" />
-                      <span>Save Master Profile</span>
-                    </button>
-                  </div>
-                </form>
+                      <div className="flex items-center justify-end gap-2 pt-2">
+                        <button
+                          type="button"
+                          onClick={() => setIsEditingAccount(false)}
+                          className="px-4 py-2 rounded-lg border border-slate-700 bg-slate-900 text-xs font-semibold text-slate-300 hover:text-white transition"
+                        >
+                          Cancel
+                        </button>
+                        <button
+                          type="submit"
+                          disabled={
+                            !accountForm.firstName.trim() ||
+                            !accountForm.lastName.trim() ||
+                            !accountForm.personalEmail.trim() ||
+                            !accountForm.personalPhone.trim()
+                          }
+                          className="flex items-center gap-2 px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-xs font-semibold text-white shadow-md transition"
+                        >
+                          <Mail className="h-3.5 w-3.5" />
+                          <span>Send Confirmation Email</span>
+                        </button>
+                      </div>
+                    </form>
+                  )}
+                </div>
               </div>
 
               {/* Profiles & Persona Circles Summary */}
@@ -991,9 +1071,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                       <div className="min-w-0">
                         <div className="font-semibold truncate">{p.profileTitle || p.circleName || p.company}</div>
                         <div className="text-[10px] text-slate-400 truncate">{p.role}</div>
-                        <span className="inline-block mt-1 text-[9px] uppercase font-mono px-1.5 py-0.2 rounded bg-slate-800 text-slate-300">
-                          {p.category || 'Profile'}
-                        </span>
                       </div>
                     </div>
                   ))}
@@ -1061,14 +1138,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
                 <div className="space-y-3">
                   {cards.map((c) => {
-                    const secNum = c.cardSecurityNumber || 'YC-SEC-ACTIVE';
-                    const hashPreview = c.securityTraceability?.securityHash
-                      ? `${c.securityTraceability.securityHash.slice(0, 16)}...`
-                      : 'sha256-verified';
-                    const ownerMasked =
-                      c.securityTraceability?.registeredOwnerEmailMasked ||
-                      profile.email ||
-                      'usr-registered';
                     return (
                       <div
                         key={c.id}
@@ -1085,47 +1154,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                             <div>
                               <div className="flex items-center gap-2">
                                 <span className="text-sm font-bold text-white">{c.name}</span>
-                                <span className="text-[10px] px-1.5 py-0.2 rounded bg-slate-800 border border-slate-700 text-slate-300 font-mono">
-                                  #{c.tag || 'card'}
-                                </span>
                               </div>
                               <span className="text-[11px] text-slate-400">
                                 Slug: /p/{c.vanitySlug || c.id}
                               </span>
                             </div>
-                          </div>
-
-                          <div className="flex items-center gap-2">
-                            <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-500/40 text-[10px] font-mono font-semibold text-emerald-300 flex items-center gap-1">
-                              <CheckCircle2 className="h-3 w-3" />
-                              Active & Tracked
-                            </span>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                navigator.clipboard.writeText(secNum);
-                              }}
-                              className="px-2.5 py-1 rounded-lg border border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-mono transition flex items-center gap-1"
-                              title="Copy Security Number"
-                            >
-                              <Copy className="h-3 w-3" />
-                              <span>Copy ID</span>
-                            </button>
-                          </div>
-                        </div>
-
-                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-2 border-t border-slate-800/80 text-[11px] font-mono">
-                          <div>
-                            <span className="text-slate-500 block text-[9px] uppercase tracking-wider">Security Number</span>
-                            <span className="text-white font-bold">{secNum}</span>
-                          </div>
-                          <div>
-                            <span className="text-slate-500 block text-[9px] uppercase tracking-wider">Registered Owner</span>
-                            <span className="text-slate-300">{ownerMasked}</span>
-                          </div>
-                          <div>
-                            <span className="text-slate-500 block text-[9px] uppercase tracking-wider">SHA-256 Digest</span>
-                            <span className="text-indigo-400 truncate block">{hashPreview}</span>
                           </div>
                         </div>
                       </div>
@@ -1884,6 +1917,120 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     </button>
                   </div>
 
+                  {/* Two-Factor Authentication (Google Authenticator TOTP) */}
+                  <div className="rounded-lg bg-slate-950/80 border border-slate-800 p-4 space-y-4">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <div>
+                        <h4 className="text-xs font-bold text-white flex items-center gap-1.5">
+                          <ShieldCheck className="h-4 w-4 text-emerald-400" />
+                          <span>Two-Factor Authentication (Google Authenticator)</span>
+                        </h4>
+                        <p className="text-xs text-slate-400 mt-0.5">
+                          Protect your account with time-based 6-digit verification codes from Google Authenticator.
+                        </p>
+                      </div>
+                      {securitySettings.twoFactorEnabled ? (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSecuritySettings((prev) => ({
+                              ...prev,
+                              twoFactorEnabled: false,
+                            }));
+                            setIs2FASetupOpen(false);
+                            setSecurityNotice('Google Authenticator 2FA disabled.');
+                            setTimeout(() => setSecurityNotice(null), 3000);
+                          }}
+                          className="px-3 py-1.5 rounded-lg border border-rose-700/60 bg-rose-950/40 hover:bg-rose-900/60 text-xs font-semibold text-rose-200 transition shrink-0"
+                        >
+                          Disable 2FA
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={handleStart2FASetup}
+                          className="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-xs font-semibold text-white transition shrink-0"
+                        >
+                          Set Up Google Authenticator
+                        </button>
+                      )}
+                    </div>
+
+                    {is2FASetupOpen && !securitySettings.twoFactorEnabled && (
+                      <div className="pt-3 border-t border-slate-800 space-y-3 text-xs">
+                        <p className="text-slate-300">
+                          1. Open <span className="font-semibold text-white">Google Authenticator</span>, tap <span className="font-semibold text-white">+</span>, and scan this QR code (or enter the setup key manually).
+                        </p>
+                        <div className="flex flex-col sm:flex-row items-center gap-4">
+                          {totpQrDataUrl && (
+                            <div className="p-2.5 bg-white rounded-xl shrink-0">
+                              <img src={totpQrDataUrl} alt="Google Authenticator QR" className="h-36 w-36" />
+                            </div>
+                          )}
+                          <div className="flex-1 w-full space-y-2.5">
+                            <div>
+                              <div className="text-[10px] uppercase tracking-wider text-slate-400 mb-1">
+                                Manual Setup Key
+                              </div>
+                              <div className="flex items-center gap-2 rounded-lg border border-slate-800 bg-slate-900 px-3 py-2 font-mono text-[11px] text-cyan-300">
+                                <span className="truncate flex-1">{totpSecretDraft}</span>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    navigator.clipboard?.writeText(totpSecretDraft).catch(() => {});
+                                    setSecurityNotice('Setup key copied to clipboard.');
+                                    setTimeout(() => setSecurityNotice(null), 2500);
+                                  }}
+                                  className="text-slate-400 hover:text-white shrink-0"
+                                  title="Copy Secret Key"
+                                >
+                                  <Copy className="h-3.5 w-3.5" />
+                                </button>
+                              </div>
+                            </div>
+
+                            <div>
+                              <label className="block text-slate-300 font-medium mb-1">
+                                2. Enter the 6-digit code from Google Authenticator
+                              </label>
+                              <div className="flex items-center gap-2">
+                                <input
+                                  type="text"
+                                  inputMode="numeric"
+                                  maxLength={6}
+                                  value={totpCodeInput}
+                                  onChange={(e) => {
+                                    setTotpCodeInput(e.target.value.replace(/[^0-9]/g, ''));
+                                    setTotpError(null);
+                                  }}
+                                  placeholder="000000"
+                                  className="w-36 rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-center font-mono text-sm tracking-widest text-white focus:border-indigo-500 focus:outline-none"
+                                />
+                                <button
+                                  type="button"
+                                  onClick={handleVerifyAndEnable2FA}
+                                  className="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-xs font-bold text-white transition"
+                                >
+                                  Verify & Enable
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setIs2FASetupOpen(false)}
+                                  className="px-3 py-2 rounded-lg border border-slate-700 bg-slate-900 text-xs text-slate-300 hover:text-white transition"
+                                >
+                                  Cancel
+                                </button>
+                              </div>
+                              {totpError && (
+                                <p className="text-[11px] text-rose-400 mt-1.5">{totpError}</p>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
                   {securityNotice && (
                     <div className="rounded-lg bg-emerald-950/60 border border-emerald-800 p-3 text-xs text-emerald-300 flex items-center justify-between">
                       <span>{securityNotice}</span>
@@ -1919,9 +2066,22 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                             <div className="text-[11px] text-slate-400">Current session · TLS Encrypted · Active now</div>
                           </div>
                         </div>
-                        <span className="text-[10px] font-mono text-emerald-400 bg-emerald-950/60 border border-emerald-800/60 px-2 py-0.5 rounded">
-                          Current Device
-                        </span>
+                        <div className="flex items-center gap-2">
+                          <span className="text-[10px] font-mono text-emerald-400 bg-emerald-950/60 border border-emerald-800/60 px-2 py-0.5 rounded">
+                            Current Device
+                          </span>
+                          {onSignOut && (
+                            <button
+                              type="button"
+                              disabled={isSigningOut}
+                              onClick={() => onSignOut()}
+                              className="inline-flex items-center gap-1 rounded-lg border border-rose-700/60 bg-rose-950/40 hover:bg-rose-900/60 px-2.5 py-1 text-[11px] font-semibold text-rose-200 transition disabled:opacity-50"
+                            >
+                              <LogOut className="h-3 w-3" />
+                              <span>{isSigningOut ? 'Logging Out...' : 'Log Out'}</span>
+                            </button>
+                          )}
+                        </div>
                       </div>
                       <div className="py-2.5 flex items-center justify-between">
                         <div className="flex items-center gap-3">

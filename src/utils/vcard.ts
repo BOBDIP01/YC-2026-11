@@ -196,18 +196,61 @@ export function generateVCardString(profile: MasterProfile, card?: DigitalCard):
 }
 
 /**
- * Downloads a vCard (.vcf) file in the browser
+ * Helper to trigger a file download on desktop/web or open the native iOS/Android Share Sheet
+ * inside Capacitor WebViews (avoiding `blob:capacitor://localhost/...` LaunchServices Error 115).
  */
-export function downloadVCard(filename: string, vCardContent: string): void {
-  const blob = new Blob([vCardContent], { type: 'text/vcard;charset=utf-8;' });
+export async function saveOrShareFile(
+  filename: string,
+  content: string,
+  mimeType: string
+): Promise<void> {
+  const safeName = filename.replace(/[^a-zA-Z0-9._-]/g, '_');
+  const isCapacitorNative =
+    typeof window !== 'undefined' &&
+    (window.location.protocol === 'capacitor:' ||
+      window.location.protocol === 'ionic:' ||
+      Boolean((window as any).Capacitor?.isNativePlatform?.()));
+
+  if (isCapacitorNative && typeof navigator !== 'undefined') {
+    try {
+      const file = new File([content], safeName, { type: mimeType });
+      if (typeof navigator.share === 'function' && (!navigator.canShare || navigator.canShare({ files: [file] }))) {
+        await navigator.share({
+          title: safeName,
+          files: [file],
+        });
+        return;
+      }
+    } catch (err: any) {
+      if (err?.name === 'AbortError') return;
+      // Fall through to clipboard fallback if share sheet was not supported
+    }
+
+    try {
+      await navigator.clipboard.writeText(content);
+      return;
+    } catch {
+      return;
+    }
+  }
+
+  const blob = new Blob([content], { type: mimeType });
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
-  link.setAttribute('download', `${filename.replace(/[^a-zA-Z0-9_-]/g, '_')}.vcf`);
+  link.setAttribute('download', safeName);
   document.body.appendChild(link);
   link.click();
   document.body.removeChild(link);
-  URL.revokeObjectURL(url);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+/**
+ * Downloads a vCard (.vcf) file in the browser or opens the native iOS/Android share sheet
+ */
+export function downloadVCard(filename: string, vCardContent: string): void {
+  const cleanName = filename.replace(/[^a-zA-Z0-9_-]/g, '_');
+  void saveOrShareFile(`${cleanName}.vcf`, vCardContent, 'text/vcard;charset=utf-8');
 }
 
 /**
@@ -278,15 +321,11 @@ export function exportContactsToCSV(contacts: CRMContact[]): void {
   });
 
   const csvContent = [headers.join(','), ...rows.map(r => r.join(','))].join('\r\n');
-  const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = url;
-  link.setAttribute('download', `youconnect_contacts_${new Date().toISOString().slice(0, 10)}.csv`);
-  document.body.appendChild(link);
-  link.click();
-  document.body.removeChild(link);
-  URL.revokeObjectURL(url);
+  void saveOrShareFile(
+    `youconnect_contacts_${new Date().toISOString().slice(0, 10)}.csv`,
+    csvContent,
+    'text/csv;charset=utf-8'
+  );
 }
 
 /**
@@ -325,15 +364,11 @@ export function exportContactsToVCF(contacts: CRMContact[]): void {
   });
 
   const allVCardString = vcards.join('\r\n\r\n');
-  const blob = new Blob([allVCardString], { type: 'text/vcard;charset=utf-8;' });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = url;
-  link.setAttribute('download', `youconnect_addressbook_${new Date().toISOString().slice(0, 10)}.vcf`);
-  document.body.appendChild(link);
-  link.click();
-  document.body.removeChild(link);
-  URL.revokeObjectURL(url);
+  void saveOrShareFile(
+    `youconnect_addressbook_${new Date().toISOString().slice(0, 10)}.vcf`,
+    allVCardString,
+    'text/vcard;charset=utf-8'
+  );
 }
 
 /**

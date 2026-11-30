@@ -168,7 +168,7 @@ export const AIBannerModal: React.FC<AIBannerModalProps> = ({
       setErrorMsg('Could not reach AI image model. Applied high-resolution executive preset.');
       // Fallback
       setGeneratedBannerUrl(
-        'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=1600&auto=format&fit=crop&q=80'
+        'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=1600&fm=jpg&fit=crop&q=80'
       );
       setBannerTitle(`AI Executive Horizon (${card.name})`);
     } finally {

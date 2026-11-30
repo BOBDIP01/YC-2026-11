@@ -56,7 +56,7 @@ export function buildCardAndProfileFromContact(contact: CRMContact): {
       `${contact.name} (${contact.role || 'Professional'} at ${contact.company || 'YouConnect Network'}).`,
     avatarUrl:
       contact.avatarUrl ||
-      'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=600&auto=format&fit=crop&q=80',
+      'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=600&fm=jpg&fit=crop&q=80',
     socials: contact.socials || {},
     isVerified: Boolean(contact.selectiveSyncInfo?.isSynced),
     ccpaDoNotSell: false,
@@ -223,26 +223,9 @@ export const ContactCardReaderModal: React.FC<ContactCardReaderModalProps> = ({
             <div>
               <div className="flex items-center gap-2 flex-wrap">
                 <h2 className="text-base font-bold text-white">{contact.name}</h2>
-                <span className="inline-flex items-center gap-1 rounded-md bg-emerald-500/15 border border-emerald-500/30 px-2 py-0.5 text-[10px] font-semibold text-emerald-300">
-                  <ShieldCheck className="h-3 w-3 text-emerald-400" />
-                  <span>
-                    {contact.selectiveSyncInfo?.isSynced
-                      ? `YouConnect Synced v${contact.selectiveSyncInfo.version || 1}`
-                      : 'Rubrica Digital Card'}
-                  </span>
-                </span>
-                {contact.isBusinessCRM && (
-                  <span className="inline-flex items-center gap-1 rounded-md bg-indigo-500/20 border border-indigo-500/30 px-2 py-0.5 text-[10px] font-semibold text-indigo-300">
-                    <Briefcase className="h-3 w-3" />
-                    <span>Active in Business CRM</span>
-                  </span>
-                )}
               </div>
               <p className="text-xs text-slate-400 mt-0.5">
-                {contact.role} {contact.company ? `@ ${contact.company}` : ''} ·{' '}
-                <span className="text-indigo-300 font-medium">
-                  {contact.selectiveSyncInfo?.senderCircle || card.name}
-                </span>
+                {[contact.role, contact.company].filter(Boolean).join(' · ')}
               </p>
             </div>
           </div>

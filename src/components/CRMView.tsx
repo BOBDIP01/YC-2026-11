@@ -727,7 +727,7 @@ export const CRMView: React.FC<CRMViewProps> = ({
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
       avatarUrl:
-        'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=400&auto=format&fit=crop&q=80',
+        'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=400&fm=jpg&fit=crop&q=80',
     };
 
     onAddContact(newContact);
@@ -849,7 +849,7 @@ export const CRMView: React.FC<CRMViewProps> = ({
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
       avatarUrl:
-        'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=400&auto=format&fit=crop&q=80',
+        'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=400&fm=jpg&fit=crop&q=80',
     };
     onAddContact(newLead);
     setSelectedContact(newLead);
@@ -1321,7 +1321,7 @@ export const CRMView: React.FC<CRMViewProps> = ({
                             <img
                               src={
                                 c.avatarUrl ||
-                                'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=200&auto=format&fit=crop&q=80'
+                                'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=200&fm=jpg&fit=crop&q=80'
                               }
                               alt={c.name}
                               className="h-9 w-9 rounded-full object-cover shrink-0 ring-1 ring-slate-700"
@@ -1472,7 +1472,7 @@ export const CRMView: React.FC<CRMViewProps> = ({
                 <img
                   src={
                     selectedContact.avatarUrl ||
-                    'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=200&auto=format&fit=crop&q=80'
+                    'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=200&fm=jpg&fit=crop&q=80'
                   }
                   alt={selectedContact.name}
                   className="h-12 w-12 rounded-xl object-cover ring-2 ring-indigo-500/40"
@@ -1826,7 +1826,7 @@ export const CRMView: React.FC<CRMViewProps> = ({
 
                       <div>
                         <label className="block text-[11px] font-medium text-slate-400 mb-1">
-                          Close Date (Target or Actual) *
+                          Close Date *
                         </label>
                         <input
                           type="date"
@@ -1847,7 +1847,7 @@ export const CRMView: React.FC<CRMViewProps> = ({
 
                       <div>
                         <label className="block text-[11px] font-medium text-slate-400 mb-1">
-                          Deal Owner (Sales Representative) *
+                          Deal Owner *
                         </label>
                         <input
                           type="text"
@@ -2806,11 +2806,6 @@ export const CRMView: React.FC<CRMViewProps> = ({
                           <span className="rounded bg-slate-800 px-2 py-0.5 text-[10px] font-semibold uppercase text-slate-300">
                             {c.category || 'personal'}
                           </span>
-                          {c.selectiveSyncInfo?.isSynced && (
-                            <span className="rounded bg-emerald-500/15 border border-emerald-500/30 px-2 py-0.5 text-[10px] font-mono text-emerald-300">
-                              {c.selectiveSyncInfo.sharedFieldsList.length} Shared Fields · {socialCount} Socials
-                            </span>
-                          )}
                         </div>
                         <div className="text-xs text-slate-400 truncate mt-0.5">
                           {c.role} {c.company ? `@ ${c.company}` : ''} · {c.email || c.phone}

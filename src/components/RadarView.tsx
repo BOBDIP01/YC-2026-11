@@ -301,13 +301,15 @@ export const RadarView: React.FC<RadarViewProps> = ({
     }
 
     apiFetch('/api/p2p-radar/rooms')
-      .then((r) => r.json())
+      .then((r) => (r.ok ? r.json() : null))
       .then((res) => {
         if (res?.rooms && Array.isArray(res.rooms)) {
           setRoomsList(res.rooms);
         }
       })
-      .catch((err) => console.warn('Could not fetch radar rooms list:', err));
+      .catch(() => {
+        // Offline or local native mode without signaling backend
+      });
   }, []);
 
   // Room Duration Countdown Timer (max 10h)
@@ -635,12 +637,12 @@ export const RadarView: React.FC<RadarViewProps> = ({
         if (!isMounted) return;
         setWsStatus('disconnected');
         clearInterval(pingTimerRef.current);
-        // Try reconnecting after 3 seconds
-        reconnectTimeout = setTimeout(connectWebSocket, 3000);
+        // Reconnect with gentle backoff (15s) to avoid flooding WebKit NetworkProcess when offline
+        reconnectTimeout = setTimeout(connectWebSocket, 15000);
       };
 
-      ws.onerror = (err) => {
-        console.warn('Radar WebSocket connection note:', err);
+      ws.onerror = () => {
+        // Handled cleanly by ws.onclose status indicator
       };
     };
 
@@ -1131,7 +1133,7 @@ export const RadarView: React.FC<RadarViewProps> = ({
       tags: ['NFC Tag', 'Radar Scanner', 'Auto-Captured'],
       avatarUrl:
         result.contact?.avatarUrl ||
-        'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=200&auto=format&fit=crop&q=80',
+        'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=200&fm=jpg&fit=crop&q=80',
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
       selectiveSyncInfo: {
@@ -1153,7 +1155,7 @@ export const RadarView: React.FC<RadarViewProps> = ({
       name: newContact.name,
       role: newContact.role,
       company: newContact.company,
-      avatarUrl: newContact.avatarUrl || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=200&auto=format&fit=crop&q=80',
+      avatarUrl: newContact.avatarUrl || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=200&fm=jpg&fit=crop&q=80',
       distanceMeters: 0.4,
       signalDbm: -22,
       protocol: 'bluetooth',
@@ -1386,13 +1388,15 @@ export const RadarView: React.FC<RadarViewProps> = ({
                                   </span>
                                 )}
                               </div>
-                              <div
-                                className={`text-[10px] truncate ${
-                                  isActive ? 'text-indigo-100 font-normal' : 'text-slate-400'
-                                }`}
-                              >
-                                {matchingPersona.role || c.customTagline || `#${c.tag || 'Card'}`}
-                              </div>
+                              {(matchingPersona.role || c.customTagline) && (
+                                <div
+                                  className={`text-[10px] truncate ${
+                                    isActive ? 'text-indigo-100 font-normal' : 'text-slate-400'
+                                  }`}
+                                >
+                                  {matchingPersona.role || c.customTagline}
+                                </div>
+                              )}
                             </div>
                           </div>
                           {isActive && (
@@ -1435,31 +1439,21 @@ export const RadarView: React.FC<RadarViewProps> = ({
       </div>
 
       {/* =========================================================================
-          UNIFIED ROOM & COMMAND DOCK (Compact & Mobile-Balanced)
+          UNIFIED ROOM & COMMAND DOCK (Compact & Clean)
          ========================================================================= */}
-      <div className="rounded-2xl border border-slate-800 bg-slate-900/85 p-3.5 sm:p-4 backdrop-blur-md space-y-3 shadow-lg">
-        {/* Top Row: Room Selector Header + Uniform 2x2 Mobile Action Grid */}
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-3 border-b border-slate-800/80">
-          <div className="flex items-center justify-between sm:justify-start gap-2.5">
-            <div className="flex items-center gap-2.5 min-w-0">
-              <div className="h-8 w-8 rounded-lg bg-cyan-500/15 border border-cyan-500/30 flex items-center justify-center text-cyan-400 shrink-0">
-                <DoorOpen className="h-4 w-4" />
-              </div>
-              <div className="min-w-0">
-                <div className="flex items-center gap-2">
-                  <span className="text-xs font-bold text-white uppercase tracking-wider truncate">
-                    Active Networking Room
-                  </span>
-                </div>
-                <p className="text-[11px] text-slate-400 truncate">
-                  Everyone inside the same room appears on your radar and directory below.
-                </p>
-              </div>
+      <div className="rounded-2xl border border-slate-800 bg-slate-900/85 p-2.5 sm:p-3 backdrop-blur-md space-y-2 shadow-lg">
+        {/* Compact Single-Row Header: Title + Create / Close Room */}
+        <div className="flex items-center justify-between gap-2 pb-2 border-b border-slate-800/70">
+          <div className="flex items-center gap-2 min-w-0">
+            <div className="h-6 w-6 rounded-md bg-cyan-500/15 border border-cyan-500/30 flex items-center justify-center text-cyan-400 shrink-0">
+              <DoorOpen className="h-3.5 w-3.5" />
             </div>
+            <span className="text-[11px] font-bold text-white uppercase tracking-wider truncate">
+              Networking Room
+            </span>
           </div>
 
-          {/* Uniform Action Toolbar: 2x2 Grid on Mobile, Inline Row on Desktop */}
-          <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 w-full lg:w-auto">
+          <div className="flex items-center gap-1.5 shrink-0">
             <button
               type="button"
               onClick={() => {
@@ -1472,52 +1466,10 @@ export const RadarView: React.FC<RadarViewProps> = ({
                 }
                 setIsCreateRoomModalOpen(true);
               }}
-              className="h-9 px-3 w-full sm:w-auto inline-flex items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-indigo-600 to-cyan-600 hover:from-indigo-500 hover:to-cyan-500 text-white text-xs font-bold shadow-sm transition whitespace-nowrap"
+              className="h-7 px-2.5 inline-flex items-center justify-center gap-1 rounded-lg bg-gradient-to-r from-indigo-600 to-cyan-600 hover:from-indigo-500 hover:to-cyan-500 text-white text-[11px] font-bold shadow-sm transition whitespace-nowrap"
             >
-              <Plus className="h-3.5 w-3.5 shrink-0" />
-              <span className="truncate">Create Room</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setIsPairModalOpen(true)}
-              className="h-9 px-3 w-full sm:w-auto inline-flex items-center justify-center gap-1.5 rounded-xl border border-cyan-500/40 bg-cyan-950/40 hover:bg-cyan-900/50 text-cyan-200 text-xs font-semibold transition whitespace-nowrap"
-              title="Show Room QR code or open a 2nd browser window to test live P2P discovery"
-            >
-              <QrIcon className="h-3.5 w-3.5 text-cyan-400 shrink-0" />
-              <span className="truncate">Room QR</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={handleCopyLink}
-              className="h-9 px-3 w-full sm:w-auto inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-700 bg-slate-800/90 hover:bg-slate-700 text-slate-200 text-xs font-semibold transition whitespace-nowrap"
-              title="Copy direct invite link to this room"
-            >
-              {copySuccess ? (
-                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
-              ) : (
-                <Copy className="h-3.5 w-3.5 text-cyan-400 shrink-0" />
-              )}
-              <span className="truncate">{copySuccess ? 'Copied!' : 'Copy Link'}</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={handleToggleNfcScanner}
-              className={`h-9 px-3 w-full sm:w-auto inline-flex items-center justify-center gap-1.5 rounded-xl text-xs font-semibold transition border whitespace-nowrap ${
-                isNfcListening
-                  ? 'border-emerald-500 bg-emerald-950/60 text-emerald-300 shadow-sm'
-                  : 'border-slate-800 bg-slate-950 text-slate-300 hover:text-white hover:bg-slate-800'
-              }`}
-              title="Listen for physical NFC business card taps"
-            >
-              <ScanLine
-                className={`h-3.5 w-3.5 shrink-0 ${
-                  isNfcListening ? 'animate-pulse text-emerald-400' : 'text-slate-400'
-                }`}
-              />
-              <span className="truncate">{isNfcListening ? 'NFC Active' : 'NFC Reader'}</span>
+              <Plus className="h-3 w-3 shrink-0" />
+              <span>Create</span>
             </button>
 
             {currentRoomInfo && isRoomHost(currentRoomInfo) && (
@@ -1527,35 +1479,37 @@ export const RadarView: React.FC<RadarViewProps> = ({
                   setRoomToKill(currentRoomInfo);
                   setIsKillModalOpen(true);
                 }}
-                className="col-span-2 sm:col-span-1 h-9 px-3 w-full sm:w-auto inline-flex items-center justify-center gap-1.5 rounded-xl border border-rose-800/80 bg-rose-950/60 hover:bg-rose-900/70 text-rose-200 text-xs font-bold transition whitespace-nowrap"
+                className="h-7 px-2 inline-flex items-center justify-center gap-1 rounded-lg border border-rose-800/80 bg-rose-950/60 hover:bg-rose-900/70 text-rose-200 text-[11px] font-bold transition whitespace-nowrap"
                 title="Permanently close and dissolve this room"
               >
-                <Flame className="h-3.5 w-3.5 text-rose-400 shrink-0" />
-                <span className="truncate">Close Room</span>
+                <Flame className="h-3 w-3 text-rose-400 shrink-0" />
+                <span>Close</span>
               </button>
             )}
           </div>
         </div>
 
-        {/* Responsive Room Selector Buttons (Full-width accessible grid on mobile, wrap on desktop) */}
-        <div className="grid grid-cols-1 sm:flex sm:flex-wrap items-center gap-2">
+        {/* Responsive Room Selector List with Single Unified Share Button per Room */}
+        <div className="grid grid-cols-1 sm:flex sm:flex-wrap items-center gap-1.5">
           {roomsList.map((room) => {
             const isSelected = room.id === conferenceRoom;
             const isFull =
               room.maxParticipants > 0 && room.currentParticipantsCount >= room.maxParticipants;
 
             return (
-              <button
+              <div
                 key={room.id}
-                type="button"
-                onClick={() => handleSelectRoom(room)}
-                className={`h-9 w-full sm:w-auto flex items-center justify-between sm:justify-start gap-2 px-3 rounded-xl border text-xs transition-all ${
+                className={`h-9 w-full sm:w-auto flex items-center justify-between gap-2 pl-3 pr-1.5 rounded-xl border text-xs transition-all ${
                   isSelected
                     ? 'border-indigo-500 bg-indigo-600 text-white font-semibold shadow-md shadow-indigo-600/20'
                     : 'border-slate-800 bg-slate-950 text-slate-300 hover:border-slate-700 hover:text-white'
                 } ${isFull && !isSelected ? 'opacity-70' : ''}`}
               >
-                <div className="flex items-center gap-2 min-w-0">
+                <button
+                  type="button"
+                  onClick={() => handleSelectRoom(room)}
+                  className="flex items-center gap-2 min-w-0 flex-1 text-left h-full"
+                >
                   {room.hasPassword ? (
                     <Lock className={`h-3.5 w-3.5 shrink-0 ${isSelected ? 'text-amber-300' : 'text-amber-400'}`} />
                   ) : (
@@ -1569,23 +1523,43 @@ export const RadarView: React.FC<RadarViewProps> = ({
                       <span>Host</span>
                     </span>
                   )}
-                </div>
+                </button>
 
-                <span
-                  className={`text-[10px] px-1.5 py-0.5 rounded font-mono shrink-0 ${
-                    isSelected
-                      ? 'bg-indigo-950/80 text-indigo-200'
-                      : isFull
-                      ? 'bg-rose-950/80 text-rose-300 border border-rose-800/50'
-                      : 'bg-slate-800 text-slate-400'
-                  }`}
-                >
-                  {isFull
-                    ? 'Full (' + room.currentParticipantsCount + ')'
-                    : room.currentParticipantsCount +
-                      (room.maxParticipants ? '/' + room.maxParticipants : '')}
-                </span>
-              </button>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <span
+                    className={`text-[10px] px-1.5 py-0.5 rounded font-mono shrink-0 ${
+                      isSelected
+                        ? 'bg-indigo-950/80 text-indigo-200'
+                        : isFull
+                        ? 'bg-rose-950/80 text-rose-300 border border-rose-800/50'
+                        : 'bg-slate-800 text-slate-400'
+                    }`}
+                  >
+                    {isFull
+                      ? 'Full (' + room.currentParticipantsCount + ')'
+                      : room.currentParticipantsCount +
+                        (room.maxParticipants ? '/' + room.maxParticipants : '')}
+                  </span>
+
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      if (!isSelected) handleSelectRoom(room);
+                      setIsPairModalOpen(true);
+                    }}
+                    className={`h-7 w-7 rounded-lg flex items-center justify-center transition ${
+                      isSelected
+                        ? 'bg-white/15 hover:bg-white/25 text-white'
+                        : 'bg-slate-800 hover:bg-slate-700 text-cyan-400'
+                    }`}
+                    title="Share Room (QR, Link & NFC)"
+                    aria-label={`Share ${room.name}`}
+                  >
+                    <Share2 className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              </div>
             );
           })}
         </div>
@@ -1641,20 +1615,6 @@ export const RadarView: React.FC<RadarViewProps> = ({
                   <strong className="text-emerald-300">Unlimited Radar & Capacity</strong>
                 )}
               </span>
-              {isBasicTier && !weeklyRadarLimitReached && onUpdateSubscription && (
-                <button
-                  type="button"
-                  onClick={() =>
-                    onUpdateSubscription({
-                      ...subscription,
-                      weeklyRadarSessionsUsed: (subscription.weeklyRadarSessionsUsed || 0) + 1,
-                    })
-                  }
-                  className="rounded border border-slate-700 bg-slate-800 hover:bg-slate-700 px-2 py-0.5 text-[10px] text-slate-300 transition"
-                >
-                  Simulate Limit
-                </button>
-              )}
               {isBasicTier && (
                 <button
                   type="button"
@@ -1699,20 +1659,6 @@ export const RadarView: React.FC<RadarViewProps> = ({
             >
               Upgrade to Pro or Business
             </button>
-            {onUpdateSubscription && subscription && (
-              <button
-                type="button"
-                onClick={() =>
-                  onUpdateSubscription({
-                    ...subscription,
-                    weeklyRadarSessionsUsed: 0,
-                  })
-                }
-                className="rounded-xl border border-slate-700 bg-slate-800 hover:bg-slate-700 px-4 py-2.5 text-xs font-semibold text-slate-300"
-              >
-                Reset Weekly Counter (Demo)
-              </button>
-            )}
           </div>
         </div>
       )}
@@ -1898,11 +1844,7 @@ export const RadarView: React.FC<RadarViewProps> = ({
             <div className="flex items-center gap-3">
               <span className="inline-flex items-center gap-1.5">
                 <span className="h-2.5 w-2.5 rounded-full bg-emerald-400" />
-                <span>Live Connected Device</span>
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <span className="h-2.5 w-2.5 rounded-full bg-cyan-400" />
-                <span>Simulated Attendee</span>
+                <span>Connected Attendee</span>
               </span>
             </div>
             <button
@@ -1911,7 +1853,7 @@ export const RadarView: React.FC<RadarViewProps> = ({
               className="text-cyan-400 hover:text-cyan-300 font-semibold flex items-center gap-1"
             >
               <QrIcon className="h-3 w-3" />
-              <span>Connect Phone / 2nd Tab →</span>
+              <span>Room QR Invite</span>
             </button>
           </div>
         </div>
@@ -1940,15 +1882,9 @@ export const RadarView: React.FC<RadarViewProps> = ({
                       <h3 className="text-base font-bold text-white tracking-tight">
                         {selectedPeer.name}
                       </h3>
-                      {selectedPeer.isRealLivePeer ? (
-                        <span className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-emerald-950 text-emerald-300 border border-emerald-800 font-bold">
-                          LIVE DEVICE
-                        </span>
-                      ) : (
-                        <span className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-slate-800 text-slate-400">
-                          DEMO ATTENDEE
-                        </span>
-                      )}
+                      <span className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-emerald-950 text-emerald-300 border border-emerald-800 font-bold">
+                        ACTIVE
+                      </span>
                     </div>
                     <p className="text-xs text-indigo-400 font-medium">{selectedPeer.role}</p>
                     <p className="text-xs text-slate-400">{selectedPeer.company}</p>
@@ -2003,10 +1939,9 @@ export const RadarView: React.FC<RadarViewProps> = ({
                   >
                     {availableCards.map((c, idx) => {
                       const locked = isBasicTier && idx >= 2;
-                      const matchingPersona = getMatchingPersonaForCard(c);
                       return (
                         <option key={c.id} value={c.id}>
-                          {c.name} — {matchingPersona.role || c.tag || 'Card'}
+                          {c.name}
                           {locked ? ' (Pro+ Locked)' : ''}
                         </option>
                       );
@@ -2300,7 +2235,7 @@ export const RadarView: React.FC<RadarViewProps> = ({
               <img
                 src={
                   incomingExchange.fromProfile?.avatarUrl ||
-                  'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=200&auto=format&fit=crop&q=80'
+                  'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=200&fm=jpg&fit=crop&q=80'
                 }
                 alt="Sender Avatar"
                 className="h-12 w-12 rounded-xl object-cover border border-slate-700"
@@ -2351,10 +2286,9 @@ export const RadarView: React.FC<RadarViewProps> = ({
                 >
                   {availableCards.map((c, idx) => {
                     const locked = isBasicTier && idx >= 2;
-                    const matchingPersona = getMatchingPersonaForCard(c);
                     return (
                       <option key={c.id} value={c.id}>
-                        {c.name} ({matchingPersona.role || c.tag || 'Card'})
+                        {c.name}
                         {locked ? ' — Pro+ Locked' : ''}
                       </option>
                     );
@@ -2462,7 +2396,7 @@ export const RadarView: React.FC<RadarViewProps> = ({
       )}
 
       {/* =========================================================================
-          PAIR SECOND DEVICE / TEST LIVE WEBSOCKET MODAL
+          ROOM QR INVITE MODAL
          ========================================================================= */}
       {isPairModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-in fade-in duration-200">
@@ -2471,7 +2405,7 @@ export const RadarView: React.FC<RadarViewProps> = ({
               <div className="flex items-center gap-2">
                 <QrIcon className="h-5 w-5 text-cyan-400" />
                 <h3 className="text-base font-bold text-white">
-                  Test Live Multi-Device P2P Radar
+                  Room QR Invite
                 </h3>
               </div>
               <button
@@ -2483,7 +2417,7 @@ export const RadarView: React.FC<RadarViewProps> = ({
             </div>
 
             <p className="text-xs text-slate-300">
-              To verify that the P2P Radar is <strong>100% real and not simulated</strong>, open this exact room on your phone or in a second browser window. You will see both devices appear live on each other's radars!
+              Scan this QR code with a smartphone camera or share the invite link to connect attendees directly into this room.
             </p>
 
             {/* QR Code */}
@@ -2498,22 +2432,31 @@ export const RadarView: React.FC<RadarViewProps> = ({
               </div>
             )}
 
-            {/* Actions: Open 2nd Tab or Copy Link */}
+            {/* Actions: Copy Link & NFC Reader */}
             <div className="space-y-2">
               <button
-                onClick={handleOpenSecondWindowTest}
-                className="w-full flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-indigo-600 to-cyan-600 py-2.5 text-xs font-bold text-white shadow hover:opacity-95 transition"
+                type="button"
+                onClick={handleCopyLink}
+                className="w-full flex items-center justify-center gap-2 rounded-xl border border-slate-700 bg-slate-800 py-2.5 text-xs font-semibold text-slate-200 hover:text-white transition"
               >
-                <Laptop className="h-4 w-4" />
-                <span>Open Second Window as Test Attendee</span>
+                {copySuccess ? <CheckCircle className="h-4 w-4 text-emerald-400" /> : <Copy className="h-4 w-4 text-cyan-400" />}
+                <span>{copySuccess ? 'Room Link Copied!' : 'Copy Direct Room Link'}</span>
               </button>
 
               <button
-                onClick={handleCopyLink}
-                className="w-full flex items-center justify-center gap-2 rounded-xl border border-slate-700 bg-slate-800 py-2.5 text-xs font-semibold text-slate-300 hover:text-white transition"
+                type="button"
+                onClick={() => {
+                  handleToggleNfcScanner();
+                  setIsPairModalOpen(false);
+                }}
+                className={`w-full flex items-center justify-center gap-2 rounded-xl border py-2.5 text-xs font-semibold transition ${
+                  isNfcListening
+                    ? 'border-emerald-500 bg-emerald-950/60 text-emerald-300'
+                    : 'border-slate-700 bg-slate-950 text-slate-200 hover:bg-slate-800'
+                }`}
               >
-                {copySuccess ? <CheckCircle className="h-4 w-4 text-emerald-400" /> : <Copy className="h-4 w-4" />}
-                <span>{copySuccess ? 'Room Link Copied!' : 'Copy Direct Room Link'}</span>
+                <ScanLine className={`h-4 w-4 ${isNfcListening ? 'animate-pulse text-emerald-400' : 'text-cyan-400'}`} />
+                <span>{isNfcListening ? 'Stop NFC Reader' : 'Start NFC Reader'}</span>
               </button>
             </div>
           </div>

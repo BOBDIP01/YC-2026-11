@@ -17,43 +17,43 @@ export const DEFAULT_STORED_PICTURES: StoredPicture[] = [
   {
     id: 'pic-exec-1',
     name: 'Executive Studio (Navy Blazer)',
-    url: 'https://images.unsplash.com/photo-1573497019940-1c28c88b4f3e?w=600&auto=format&fit=crop&q=80',
+    url: 'https://images.unsplash.com/photo-1573497019940-1c28c88b4f3e?w=600&fm=jpg&fit=crop&q=80',
     context: 'work',
   },
   {
     id: 'pic-exec-2',
     name: 'Executive Keynote (Boardroom)',
-    url: 'https://images.unsplash.com/photo-1580489944761-15a19d654956?w=600&auto=format&fit=crop&q=80',
+    url: 'https://images.unsplash.com/photo-1580489944761-15a19d654956?w=600&fm=jpg&fit=crop&q=80',
     context: 'work',
   },
   {
     id: 'pic-family-1',
     name: 'Warm Lifestyle (Cream Sweater)',
-    url: 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=600&auto=format&fit=crop&q=80',
+    url: 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=600&fm=jpg&fit=crop&q=80',
     context: 'family',
   },
   {
     id: 'pic-family-2',
     name: 'Outdoor Casual (Golden Hour Smile)',
-    url: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=600&auto=format&fit=crop&q=80',
+    url: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=600&fm=jpg&fit=crop&q=80',
     context: 'family',
   },
   {
     id: 'pic-golf-1',
     name: 'Presidio Fairway (Collared Polo)',
-    url: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=600&auto=format&fit=crop&q=80',
+    url: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=600&fm=jpg&fit=crop&q=80',
     context: 'golf',
   },
   {
     id: 'pic-soccer-1',
     name: 'Athletic Squad (#10 Match Jersey)',
-    url: 'https://images.unsplash.com/photo-1517841905240-472988babdf9?w=600&auto=format&fit=crop&q=80',
+    url: 'https://images.unsplash.com/photo-1517841905240-472988babdf9?w=600&fm=jpg&fit=crop&q=80',
     context: 'soccer',
   },
   {
     id: 'pic-soccer-2',
     name: 'Matchday Warmup (Field Focus)',
-    url: 'https://images.unsplash.com/photo-1508214751196-bcfd4ca60f91?w=600&auto=format&fit=crop&q=80',
+    url: 'https://images.unsplash.com/photo-1508214751196-bcfd4ca60f91?w=600&fm=jpg&fit=crop&q=80',
     context: 'soccer',
   },
 ];
@@ -391,7 +391,7 @@ export const PERSONA_PRESETS: MasterProfile[] = [
     website: 'https://cognitionos.ai',
     location: 'San Francisco, CA (SoMa HQ)',
     bio: 'Pioneering generative agent networks and autonomous multi-agent pipelines. Ex-AetherMind research lead, Pacific Coast University CS alum, and angel investor in early-stage infrastructure.',
-    avatarUrl: 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=600&auto=format&fit=crop&q=80',
+    avatarUrl: 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=600&fm=jpg&fit=crop&q=80',
     socials: {
       linkedin: 'https://linkedin.com/in/elena-rostova-ai',
       twitter: 'https://twitter.com/elenarostova',
@@ -429,7 +429,7 @@ export const PERSONA_PRESETS: MasterProfile[] = [
     website: 'https://instagram.com/elena_cooks_and_hikes',
     location: 'Pacific Heights, San Francisco',
     bio: 'Direct personal contact for family, close relatives, and longtime friends. Reach me for weekend barbecues, holiday dinners, family photo albums, and home emergency coordination.',
-    avatarUrl: 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=600&auto=format&fit=crop&q=80',
+    avatarUrl: 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=600&fm=jpg&fit=crop&q=80',
     socials: {
       telegram: '@elena_family_chat',
       calendly: 'https://calendly.com/elena-rostova/family-catchup',
@@ -462,7 +462,7 @@ export const PERSONA_PRESETS: MasterProfile[] = [
     website: 'https://goldengatelinks.org/members/elena-rostova',
     location: 'Golden Gate Links · Locker #114',
     bio: 'Golden Gate Links & Country Club member since 2021. Playing handicap 8.2. Always eager for early Saturday morning 18-hole tee times, member-guest Invitationals, or patio post-round drinks.',
-    avatarUrl: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=600&auto=format&fit=crop&q=80',
+    avatarUrl: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=600&fm=jpg&fit=crop&q=80',
     socials: {
       telegram: '@elena_golf_links',
       linkedin: 'https://linkedin.com/in/elena-rostova-ai',
@@ -496,7 +496,7 @@ export const PERSONA_PRESETS: MasterProfile[] = [
     website: 'https://sfpremiersoccer.org/roster/elena-10',
     location: 'Kezar Stadium & Beach Chalet Fields, SF',
     bio: 'Wearing #10 in central midfield for SF Premier Athletic SC. Organizing Sunday league matchday rosters, carpools, weekly training sessions, team dinners, and playoff tournament logistics.',
-    avatarUrl: 'https://images.unsplash.com/photo-1517841905240-472988babdf9?w=600&auto=format&fit=crop&q=80',
+    avatarUrl: 'https://images.unsplash.com/photo-1517841905240-472988babdf9?w=600&fm=jpg&fit=crop&q=80',
     socials: {
       telegram: '@elena_soccer_roster',
       twitter: 'https://twitter.com/elena_soccer10',
@@ -522,7 +522,7 @@ export const DEFAULT_DIGITAL_CARDS: DigitalCard[] = [
     name: 'Corporate & Executive',
     category: 'business',
     tag: 'Business',
-    avatarUrl: 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=600&auto=format&fit=crop&q=80',
+    avatarUrl: 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=600&fm=jpg&fit=crop&q=80',
     cardSecurityNumber: 'YC-8F4A-E39B-2026-A7C1',
     securityTraceability: {
       cardNumber: 'YC-8F4A-E39B-2026-A7C1',
@@ -535,7 +535,7 @@ export const DEFAULT_DIGITAL_CARDS: DigitalCard[] = [
     theme: 'forged_carbon',
     materialFinish: 'forged_carbon',
     accentColor: '#D4AF37',
-    customTagline: 'Corporate, Board & Investor Contact',
+    customTagline: '',
     vanitySlug: 'elena-exec',
     qrMode: 'vcard',
     sharedRubricaFieldIds: ['rf-4', 'rf-7'],
@@ -574,8 +574,8 @@ export const DEFAULT_DIGITAL_CARDS: DigitalCard[] = [
     videoTitle: 'CognitionOS Enterprise Architecture Brief',
     spatialParallax: true,
     livePresence: {
-      enabled: true,
-      statusText: 'Executive Identity · San Francisco HQ',
+      enabled: false,
+      statusText: 'San Francisco HQ',
       availability: 'available',
       timezone: 'America/Los_Angeles',
     },
@@ -592,7 +592,7 @@ export const DEFAULT_DIGITAL_CARDS: DigitalCard[] = [
     name: 'Family & Friends',
     category: 'personal',
     tag: 'Family',
-    avatarUrl: 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=600&auto=format&fit=crop&q=80',
+    avatarUrl: 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=600&fm=jpg&fit=crop&q=80',
     cardSecurityNumber: 'YC-4D12-98BC-2026-F5E2',
     securityTraceability: {
       cardNumber: 'YC-4D12-98BC-2026-F5E2',
@@ -604,7 +604,7 @@ export const DEFAULT_DIGITAL_CARDS: DigitalCard[] = [
     },
     theme: 'creative',
     accentColor: '#F43F5E',
-    customTagline: 'Personal Mobile, Home & Family Circle',
+    customTagline: '',
     vanitySlug: 'elena-personal',
     qrMode: 'vcard',
     sharedRubricaFieldIds: ['rf-5', 'rf-6', 'rf-8'],
@@ -638,8 +638,8 @@ export const DEFAULT_DIGITAL_CARDS: DigitalCard[] = [
     },
     spatialParallax: true,
     livePresence: {
-      enabled: true,
-      statusText: 'Personal Identity · Presidio Heights',
+      enabled: false,
+      statusText: 'Presidio Heights',
       availability: 'available',
       timezone: 'America/Los_Angeles',
     },
@@ -649,7 +649,7 @@ export const DEFAULT_DIGITAL_CARDS: DigitalCard[] = [
     name: 'Golf Club Member',
     category: 'hobby_sport',
     tag: 'Sport',
-    avatarUrl: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=600&auto=format&fit=crop&q=80',
+    avatarUrl: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=600&fm=jpg&fit=crop&q=80',
     cardSecurityNumber: 'YC-7B33-10FA-2026-C890',
     securityTraceability: {
       cardNumber: 'YC-7B33-10FA-2026-C890',
@@ -692,7 +692,7 @@ export const DEFAULT_DIGITAL_CARDS: DigitalCard[] = [
     backdropDepthBlur: 'cinematic',
     spatialParallax: true,
     livePresence: {
-      enabled: true,
+      enabled: false,
       statusText: 'Club Member #4829 · Handicap 8.2',
       availability: 'event',
       timezone: 'America/Los_Angeles',
@@ -703,7 +703,7 @@ export const DEFAULT_DIGITAL_CARDS: DigitalCard[] = [
     name: 'Soccer Club & League',
     category: 'hobby_sport',
     tag: 'Game',
-    avatarUrl: 'https://images.unsplash.com/photo-1517841905240-472988babdf9?w=600&auto=format&fit=crop&q=80',
+    avatarUrl: 'https://images.unsplash.com/photo-1517841905240-472988babdf9?w=600&fm=jpg&fit=crop&q=80',
     cardSecurityNumber: 'YC-3E67-88D1-2026-B441',
     securityTraceability: {
       cardNumber: 'YC-3E67-88D1-2026-B441',
@@ -738,7 +738,7 @@ export const DEFAULT_DIGITAL_CARDS: DigitalCard[] = [
     },
     spatialParallax: true,
     livePresence: {
-      enabled: true,
+      enabled: false,
       statusText: 'Squad #10 Co-Captain · SF Premier SC',
       availability: 'event',
       timezone: 'America/Los_Angeles',
@@ -781,7 +781,7 @@ export const INITIAL_CRM_CONTACTS: CRMContact[] = [
     productLinked: 'CognitionOS 3.0 Enterprise Runtime (150 Seats)',
     nextFollowUpDate: '2026-10-28',
     tags: ['Investor', 'Series A', 'Tier 1', 'YouConnect Synced'],
-    avatarUrl: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=400&auto=format&fit=crop&q=80',
+    avatarUrl: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=400&fm=jpg&fit=crop&q=80',
     createdAt: '2026-09-28T18:30:00Z',
     socials: {
       linkedin: 'https://linkedin.com/in/alexei-romanov-vc',
@@ -890,7 +890,7 @@ export const INITIAL_CRM_CONTACTS: CRMContact[] = [
     productLinked: 'CognitionOS Pilot Sandbox',
     nextFollowUpDate: '2026-10-26',
     tags: ['Conference', 'Lead'],
-    avatarUrl: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=400&auto=format&fit=crop&q=80',
+    avatarUrl: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=400&fm=jpg&fit=crop&q=80',
     createdAt: '2026-10-02T14:10:00Z',
   },
   {
@@ -933,7 +933,7 @@ export const INITIAL_CRM_CONTACTS: CRMContact[] = [
     resolutionNotes: 'Assigned solutions architect to pair with Synthetix core team on custom protobuf schema.',
     nextFollowUpDate: '2026-10-27',
     tags: ['Tech Partner', 'Enterprise', 'YouConnect Synced'],
-    avatarUrl: 'https://images.unsplash.com/photo-1573497019940-1c28c88b4f3e?w=400&auto=format&fit=crop&q=80',
+    avatarUrl: 'https://images.unsplash.com/photo-1573497019940-1c28c88b4f3e?w=400&fm=jpg&fit=crop&q=80',
     createdAt: '2026-10-05T11:45:00Z',
     socials: {
       linkedin: 'https://linkedin.com/in/kavitapatel-cto',
@@ -1040,7 +1040,7 @@ export const INITIAL_CRM_CONTACTS: CRMContact[] = [
       linkedin: 'https://linkedin.com/in/david-lindqvist-se',
       twitter: 'https://x.com/dlindqvist_eu',
     },
-    avatarUrl: 'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=400&auto=format&fit=crop&q=80',
+    avatarUrl: 'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=400&fm=jpg&fit=crop&q=80',
     createdAt: '2026-10-07T09:20:00Z',
   },
   {
@@ -1082,7 +1082,7 @@ export const INITIAL_CRM_CONTACTS: CRMContact[] = [
     productLinked: 'CognitionOS Luxury Concierge & NFC Digital Twin Suite',
     resolutionNotes: 'Deployed custom acoustic prosody profile v1.4; verified by Paris flagship boutique director.',
     tags: ['Luxury', 'Client', 'Design', 'YouConnect Synced'],
-    avatarUrl: 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=400&auto=format&fit=crop&q=80',
+    avatarUrl: 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=400&fm=jpg&fit=crop&q=80',
     createdAt: '2026-10-09T16:05:00Z',
     socials: {
       linkedin: 'https://linkedin.com/in/chloedubois-luxe',
@@ -1169,7 +1169,7 @@ export const INITIAL_CRM_CONTACTS: CRMContact[] = [
     accountStatus: 'Prospect',
     productLinked: 'YouConnect Club & Tournament NFC Pass Suite (240 Members)',
     tags: ['Golf Club', 'Handicap 6.4', 'Tee Times', 'YouConnect Synced'],
-    avatarUrl: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=400&auto=format&fit=crop&q=80',
+    avatarUrl: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=400&fm=jpg&fit=crop&q=80',
     createdAt: '2026-10-10T08:15:00Z',
     rubricaFields: [
       { id: 'rf-g1', label: 'Golf Handicap', value: '6.4 Index', category: 'club' },
@@ -1225,7 +1225,7 @@ export const INITIAL_CRM_CONTACTS: CRMContact[] = [
     isBusinessCRM: false,
     category: 'club',
     tags: ['Soccer Club', 'Matchday', 'NorCal Premier', 'YouConnect Synced'],
-    avatarUrl: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=400&auto=format&fit=crop&q=80',
+    avatarUrl: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=400&fm=jpg&fit=crop&q=80',
     createdAt: '2026-10-11T19:30:00Z',
     rubricaFields: [
       { id: 'rf-s1', label: 'Jersey Number', value: '#9 Striker', category: 'club' },
@@ -1283,7 +1283,7 @@ export const INITIAL_CRM_CONTACTS: CRMContact[] = [
     isFavorite: true,
     emergencyRelationship: 'Sister (Primary ICE Contact)',
     tags: ['Family Circle', 'Personal', 'Emergency Contact', 'ICE', 'YouConnect Synced'],
-    avatarUrl: 'https://images.unsplash.com/photo-1580489944761-15a19d654956?w=400&auto=format&fit=crop&q=80',
+    avatarUrl: 'https://images.unsplash.com/photo-1580489944761-15a19d654956?w=400&fm=jpg&fit=crop&q=80',
     createdAt: '2026-10-12T12:00:00Z',
     rubricaFields: [
       { id: 'rf-f1', label: 'Relationship', value: 'Sister', category: 'personal' },
@@ -1348,7 +1348,7 @@ export const INITIAL_CRM_CONTACTS: CRMContact[] = [
     productLinked: 'YouConnect Club NFC Membership Suite (1,200 Cards)',
     isFavorite: true,
     tags: ['Padel Club', 'Tournament Partner', 'Sports', 'Favorite', 'YouConnect Synced'],
-    avatarUrl: 'https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?w=400&auto=format&fit=crop&q=80',
+    avatarUrl: 'https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?w=400&fm=jpg&fit=crop&q=80',
     createdAt: '2026-10-14T17:20:00Z',
     rubricaFields: [
       { id: 'rf-p1', label: 'Padel Level', value: 'Advanced (5.0)', category: 'club' },

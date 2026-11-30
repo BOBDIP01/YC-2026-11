@@ -1,0 +1,142 @@
+{
+  "identifier" : "F8A4E210",
+  "nonRenewingSubscriptions" : [
+
+  ],
+  "products" : [
+    {
+      "displayPrice" : "14.99",
+      "familyShareable" : false,
+      "internalID" : "YC_BOOSTER_50",
+      "localizations" : [
+        {
+          "description" : "+50 Universal AI Quota Coins valid for 3 months (90 days)",
+          "displayName" : "AI Booster Pack (+50 Coins)",
+          "locale" : "en_US"
+        }
+      ],
+      "productID" : "youconnect_ai_booster_50",
+      "referenceName" : "AI Booster Pack (+50 Coins)",
+      "type" : "Consumable"
+    }
+  ],
+  "settings" : {
+    "_applicationInternalID" : "youconnect_ios",
+    "_developerTeamID" : "YOUCONNECT",
+    "_failTransactionsEnabled" : false,
+    "_locale" : "en_US",
+    "_storefront" : "USA",
+    "_storeKitErrors" : [
+      {
+        "current" : null,
+        "enabled" : false,
+        "name" : "Load Products"
+      },
+      {
+        "current" : null,
+        "enabled" : false,
+        "name" : "Purchase"
+      },
+      {
+        "current" : null,
+        "enabled" : false,
+        "name" : "Verification"
+      },
+      {
+        "current" : null,
+        "enabled" : false,
+        "name" : "App Store Sync"
+      },
+      {
+        "current" : null,
+        "enabled" : false,
+        "name" : "Subscription Status"
+      },
+      {
+        "current" : null,
+        "enabled" : false,
+        "name" : "App Transaction"
+      },
+      {
+        "current" : null,
+        "enabled" : false,
+        "name" : "Manage Subscriptions Sheet"
+      },
+      {
+        "current" : null,
+        "enabled" : false,
+        "name" : "Refund Request Sheet"
+      },
+      {
+        "current" : null,
+        "enabled" : false,
+        "name" : "Offer Code Redeem Sheet"
+      }
+    ]
+  },
+  "subscriptionGroups" : [
+    {
+      "id" : "YC_SUB_GROUP_1",
+      "localizations" : [
+
+      ],
+      "name" : "YouConnect Subscriptions",
+      "subscriptions" : [
+        {
+          "adHocOffers" : [
+
+          ],
+          "codeOffers" : [
+
+          ],
+          "displayPrice" : "12.00",
+          "familyShareable" : false,
+          "groupNumber" : 1,
+          "internalID" : "YC_PRO_MONTHLY",
+          "introductoryOffer" : null,
+          "localizations" : [
+            {
+              "description" : "Unlimited Digital Cards, 5 Daily AI Quota Coins & Unlimited P2P Radar",
+              "displayName" : "YouConnect Pro Monthly",
+              "locale" : "en_US"
+            }
+          ],
+          "productID" : "youconnect_pro_monthly",
+          "recurringSubscriptionPeriod" : "P1M",
+          "referenceName" : "YouConnect Pro Monthly",
+          "subscriptionGroupID" : "YC_SUB_GROUP_1",
+          "type" : "RecurringSubscription"
+        },
+        {
+          "adHocOffers" : [
+
+          ],
+          "codeOffers" : [
+
+          ],
+          "displayPrice" : "29.00",
+          "familyShareable" : false,
+          "groupNumber" : 2,
+          "internalID" : "YC_BUSINESS_MONTHLY",
+          "introductoryOffer" : null,
+          "localizations" : [
+            {
+              "description" : "Full Business CRM, 10 Daily AI Images & Unlimited Text/CRM AI",
+              "displayName" : "YouConnect Business & CRM",
+              "locale" : "en_US"
+            }
+          ],
+          "productID" : "youconnect_business_monthly",
+          "recurringSubscriptionPeriod" : "P1M",
+          "referenceName" : "YouConnect Business Monthly",
+          "subscriptionGroupID" : "YC_SUB_GROUP_1",
+          "type" : "RecurringSubscription"
+        }
+      ]
+    }
+  ],
+  "version" : {
+    "major" : 3,
+    "minor" : 0
+  }
+}

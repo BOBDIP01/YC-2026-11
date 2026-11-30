@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { MasterProfile, KycTraceabilityRecord } from '../types';
 import { apiFetch } from '../utils/apiConfig';
+import { saveOrShareFile } from '../utils/vcard';
 import {
   ShieldCheck,
   Check,
@@ -488,13 +489,11 @@ export const KYCSettingsEngine: React.FC<KYCSettingsEngineProps> = ({
 
   // Download JSON Traceability Certificate
   const handleDownloadCertificate = (rec: KycTraceabilityRecord) => {
-    const blob = new Blob([JSON.stringify(rec, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `KYC_Traceability_Certificate_${rec.traceabilityId}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
+    void saveOrShareFile(
+      `KYC_Traceability_Certificate_${rec.traceabilityId}.json`,
+      JSON.stringify(rec, null, 2),
+      'application/json'
+    );
   };
 
   return (
