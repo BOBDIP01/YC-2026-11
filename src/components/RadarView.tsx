@@ -3,7 +3,7 @@ import QRCode from 'qrcode';
 import { MasterProfile, DigitalCard, PeerNode, CRMContact, ContactSource, CRMStatus, RadarRoomPublicInfo, SubscriptionState } from '../types';
 import { isWebNfcSupported, startNfcReader, NfcReadResult } from '../services/nfc';
 import { extractSelectiveContactData } from '../utils/selectiveSharing';
-import { apiFetch, getWebSocketUrl } from '../utils/apiConfig';
+import { apiFetch, getApiBaseUrl, getPublicWebOrigin, getWebSocketUrl, isNativeMobilePlatform } from '../utils/apiConfig';
 import {
   Radio,
   Wifi,
@@ -667,10 +667,28 @@ export const RadarView: React.FC<RadarViewProps> = ({
     };
   }, []);
 
+  const getRadarRoomShareUrl = (includeGuestPeer = false) => {
+    const apiBase = getApiBaseUrl();
+    const baseOrigin =
+      apiBase && /^https?:\/\//i.test(apiBase)
+        ? apiBase
+        : isNativeMobilePlatform() ||
+            typeof window === 'undefined' ||
+            window.location.protocol === 'capacitor:' ||
+            window.location.protocol === 'ionic:'
+          ? getPublicWebOrigin()
+          : window.location.origin;
+    const encodedRoom = encodeURIComponent(conferenceRoom);
+    const peerQuery = includeGuestPeer
+      ? `&peer=guest_${Math.random().toString(36).substring(2, 6)}`
+      : '';
+    return `${baseOrigin}/?tab=radar&room=${encodedRoom}${peerQuery}`;
+  };
+
   // Generate pairing QR code for the second device
   useEffect(() => {
     if (typeof window !== 'undefined') {
-      const shareUrl = `${window.location.origin}${window.location.pathname}?tab=radar&room=${conferenceRoom}&peer=guest_${Math.random().toString(36).substring(2, 6)}`;
+      const shareUrl = getRadarRoomShareUrl(true);
       QRCode.toDataURL(shareUrl, { width: 280, margin: 1, color: { dark: '#000000', light: '#FFFFFF' } })
         .then((url) => setQrCodeDataUrl(url))
         .catch((err) => console.warn('QR code gen note:', err));
@@ -1213,12 +1231,12 @@ export const RadarView: React.FC<RadarViewProps> = ({
 
   // Open 2nd window test peer
   const handleOpenSecondWindowTest = () => {
-    const url = `${window.location.origin}${window.location.pathname}?tab=radar&room=${conferenceRoom}&peer=guest_${Math.random().toString(36).substring(2, 6)}`;
+    const url = getRadarRoomShareUrl(true);
     window.open(url, '_blank', 'width=900,height=800');
   };
 
   const handleCopyLink = () => {
-    const shareUrl = `${window.location.origin}${window.location.pathname}?tab=radar&room=${conferenceRoom}`;
+    const shareUrl = getRadarRoomShareUrl(false);
     navigator.clipboard.writeText(shareUrl);
     setCopySuccess(true);
     setTimeout(() => setCopySuccess(false), 2000);
@@ -2422,9 +2440,14 @@ export const RadarView: React.FC<RadarViewProps> = ({
 
             {/* QR Code */}
             {qrCodeDataUrl ? (
-              <div className="flex flex-col items-center justify-center p-4 rounded-xl bg-white max-w-[240px] mx-auto shadow-md">
-                <img src={qrCodeDataUrl} alt="Room QR Code" className="h-48 w-48 object-contain" />
-                <span className="text-[10px] text-slate-800 font-mono mt-1 font-semibold">Scan with Mobile Camera</span>
+              <div className="space-y-2">
+                <div className="flex flex-col items-center justify-center p-4 rounded-xl bg-white max-w-[240px] mx-auto shadow-md">
+                  <img src={qrCodeDataUrl} alt="Room QR Code" className="h-48 w-48 object-contain" />
+                  <span className="text-[10px] text-slate-800 font-mono mt-1 font-semibold">Scan with Mobile Camera</span>
+                </div>
+                <div className="text-center text-[10px] font-mono text-slate-400 break-all px-2">
+                  {getRadarRoomShareUrl(false)}
+                </div>
               </div>
             ) : (
               <div className="h-48 flex items-center justify-center text-xs text-slate-400">

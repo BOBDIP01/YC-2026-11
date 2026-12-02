@@ -56,7 +56,9 @@ export function getRuntimePlatform(): 'ios' | 'android' | 'web' {
  * - In web browsers, uses `VITE_API_BASE_URL` if set, otherwise relative `''`.
  */
 export function getApiBaseUrl(): string {
-  const configured = String(env.VITE_API_BASE_URL || '').trim().replace(/\/+$/, '');
+  const configured = String(env.VITE_PUBLIC_API_BASE_URL || env.VITE_API_BASE_URL || '')
+    .trim()
+    .replace(/\/+$/, '');
   if (configured) return configured;
 
   if (isNativeMobilePlatform()) {

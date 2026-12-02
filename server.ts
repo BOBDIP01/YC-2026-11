@@ -58,6 +58,7 @@ const ALLOWED_CORS_ORIGINS = new Set<string>(
     'https://api.youconnect.app',
     process.env.APP_URL || '',
     process.env.VITE_PUBLIC_WEB_ORIGIN || '',
+    process.env.VITE_PUBLIC_API_BASE_URL || '',
     process.env.VITE_API_BASE_URL || '',
   ]
     .map((o) => o.trim().replace(/\/+$/, ''))
@@ -409,18 +410,82 @@ try {
   console.warn('Could not pre-write static PNG icons to public/:', iconErr);
 }
 
-// Initialize Google GenAI with dynamic key lookup
+// Initialize Google GenAI with dynamic key lookup (reject placeholder keys cleanly)
+function isConfiguredGeminiKey(key: string | undefined): boolean {
+  const trimmed = String(key || '').trim();
+  if (!trimmed) return false;
+  const upper = trimmed.toUpperCase();
+  if (
+    upper === 'MY_GEMINI_API_KEY' ||
+    upper.includes('YOUR_GEMINI') ||
+    upper.includes('PLACEHOLDER') ||
+    trimmed.length < 20
+  ) {
+    return false;
+  }
+  return true;
+}
+
 function getAIClient(): GoogleGenAI | null {
   const currentKey = process.env.GEMINI_API_KEY;
-  if (!currentKey) return null;
+  if (!isConfiguredGeminiKey(currentKey)) return null;
   return new GoogleGenAI({
-    apiKey: currentKey,
+    apiKey: currentKey!.trim(),
     httpOptions: {
       headers: {
         'User-Agent': 'aistudio-build',
       },
     },
   });
+}
+
+// Unified Gemini Image Generation Helper with explicit responseModalities & current model fallback chain
+async function generateGeminiImage(
+  aiClient: GoogleGenAI,
+  parts: any[],
+  aspectRatio: '1:1' | '16:9' = '1:1'
+): Promise<{ dataUri: string; modelUsed: string } | null> {
+  const imageModels = [
+    'gemini-2.5-flash-image',
+    'gemini-3.1-flash-image-preview',
+    'gemini-2.0-flash-exp-image-generation',
+  ];
+
+  let lastErr: any = null;
+  for (const model of imageModels) {
+    try {
+      const response: any = await aiClient.models.generateContent({
+        model,
+        contents: { parts },
+        config: {
+          responseModalities: ['IMAGE', 'TEXT'],
+          ...(model !== 'gemini-2.0-flash-exp-image-generation'
+            ? { imageConfig: { aspectRatio } }
+            : {}),
+        } as any,
+      });
+
+      const respParts = response?.candidates?.[0]?.content?.parts || [];
+      for (const part of respParts) {
+        if (part.inlineData?.data) {
+          const mime = part.inlineData.mimeType || 'image/png';
+          return {
+            dataUri: `data:${mime};base64,${part.inlineData.data}`,
+            modelUsed: model,
+          };
+        }
+      }
+      console.warn(`Gemini model ${model} returned no inline image data; trying next model.`);
+    } catch (err: any) {
+      lastErr = err;
+      console.warn(`Gemini image model ${model} failed:`, err?.message || err);
+    }
+  }
+
+  if (lastErr) {
+    throw lastErr;
+  }
+  return null;
 }
 
 // 1. AI Bio & Headline Generator
@@ -832,47 +897,16 @@ OUTPUT SPECIFICATION: 512x512 resolution square composition (half-1K digital car
 
         parts.push({ text: fullPrompt });
 
-        let response: any = null;
-        let modelUsed = 'gemini-3.1-flash-image';
-
-        try {
-          response = await aiClient.models.generateContent({
-            model: 'gemini-3.1-flash-image',
-            contents: { parts },
+        const generated = await generateGeminiImage(aiClient, parts, '1:1');
+        if (generated) {
+          const optimizedDataUri = await optimizeImageToHalfK(generated.dataUri, 512);
+          return res.json({
+            imageUrl: optimizedDataUri,
+            name: `${styleLabel} AI Portrait of ${name}`,
+            model: generated.modelUsed,
+            isAiModified: true,
+            preservedLikeness: true,
           });
-        } catch (nanoErr: any) {
-          console.warn('gemini-3.1-flash-image note, falling back to gemini-2.5-flash-image:', nanoErr?.message);
-          try {
-            modelUsed = 'gemini-2.5-flash-image';
-            response = await aiClient.models.generateContent({
-              model: 'gemini-2.5-flash-image',
-              contents: { parts },
-            });
-          } catch (err2: any) {
-            console.warn('gemini-2.5-flash-image note, falling back to gemini-2.0-flash:', err2?.message);
-            modelUsed = 'gemini-2.0-flash';
-            response = await aiClient.models.generateContent({
-              model: 'gemini-2.0-flash',
-              contents: { parts },
-            });
-          }
-        }
-
-        if (response?.candidates?.[0]?.content?.parts) {
-          for (const part of response.candidates[0].content.parts) {
-            if (part.inlineData?.data) {
-              const mime = part.inlineData.mimeType || 'image/jpeg';
-              const rawDataUri = `data:${mime};base64,${part.inlineData.data}`;
-              const optimizedDataUri = await optimizeImageToHalfK(rawDataUri, 512);
-              return res.json({
-                imageUrl: optimizedDataUri,
-                name: `${styleLabel} AI Portrait of ${name}`,
-                model: modelUsed,
-                isAiModified: true,
-                preservedLikeness: true,
-              });
-            }
-          }
         }
       } catch (err: any) {
         console.warn('AI image generation model notice:', err.message);
@@ -988,46 +1022,16 @@ ${cleanCustom ? `3. Additional User Style Command: "${cleanCustom}".` : ''}
 
         parts.push({ text: prompt3D });
 
-        let response: any = null;
-        let modelUsed = 'gemini-3.1-flash-image';
-        try {
-          response = await aiClient.models.generateContent({
-            model: 'gemini-3.1-flash-image',
-            contents: { parts },
+        const generated = await generateGeminiImage(aiClient, parts, '1:1');
+        if (generated) {
+          const optimizedDataUri = await optimizeImageToHalfK(generated.dataUri, 512);
+          return res.json({
+            imageUrl: optimizedDataUri,
+            name: `${chosenPreset.label} — ${name}`,
+            model: generated.modelUsed,
+            stylePreset,
+            recreated3D: true,
           });
-        } catch (nanoErr: any) {
-          console.warn('gemini-3.1-flash-image 3d note, trying gemini-2.5-flash-image:', nanoErr?.message);
-          try {
-            modelUsed = 'gemini-2.5-flash-image';
-            response = await aiClient.models.generateContent({
-              model: 'gemini-2.5-flash-image',
-              contents: { parts },
-            });
-          } catch (err2: any) {
-            console.warn('gemini-2.5-flash-image 3d note, trying gemini-2.0-flash:', err2?.message);
-            modelUsed = 'gemini-2.0-flash';
-            response = await aiClient.models.generateContent({
-              model: 'gemini-2.0-flash',
-              contents: { parts },
-            });
-          }
-        }
-
-        if (response?.candidates?.[0]?.content?.parts) {
-          for (const part of response.candidates[0].content.parts) {
-            if (part.inlineData?.data) {
-              const mime = part.inlineData.mimeType || 'image/jpeg';
-              const rawDataUri = `data:${mime};base64,${part.inlineData.data}`;
-              const optimizedDataUri = await optimizeImageToHalfK(rawDataUri, 512);
-              return res.json({
-                imageUrl: optimizedDataUri,
-                name: `${chosenPreset.label} — ${name}`,
-                model: modelUsed,
-                stylePreset,
-                recreated3D: true,
-              });
-            }
-          }
         }
       } catch (err: any) {
         console.warn('3D/Stylized Avatar AI model fallback:', err.message);
@@ -1079,46 +1083,15 @@ app.post('/api/ai/banner', async (req, res) => {
     const aiClient = getAIClient();
     if (aiClient) {
       try {
-        let response: any = null;
-        let modelUsed = 'gemini-3.1-flash-image';
-
-        try {
-          response = await aiClient.models.generateContent({
-            model: 'gemini-3.1-flash-image',
-            contents: { parts: [{ text: fullPrompt }] },
+        const generated = await generateGeminiImage(aiClient, [{ text: fullPrompt }], '16:9');
+        if (generated) {
+          const optimizedDataUri = await optimizeImageToHalfK(generated.dataUri, 768);
+          return res.json({
+            imageUrl: optimizedDataUri,
+            name: hasCustomPrompt ? `Custom: ${cleanPrompt.slice(0, 32)}` : `AI Banner (${style})`,
+            model: generated.modelUsed,
+            isAiGenerated: true,
           });
-        } catch (nanoErr: any) {
-          console.warn('gemini-3.1-flash-image banner note, trying gemini-2.5-flash-image:', nanoErr?.message);
-          try {
-            modelUsed = 'gemini-2.5-flash-image';
-            response = await aiClient.models.generateContent({
-              model: 'gemini-2.5-flash-image',
-              contents: { parts: [{ text: fullPrompt }] },
-            });
-          } catch (err2: any) {
-            console.warn('gemini-2.5-flash-image banner note, trying gemini-2.0-flash:', err2?.message);
-            modelUsed = 'gemini-2.0-flash';
-            response = await aiClient.models.generateContent({
-              model: 'gemini-2.0-flash',
-              contents: { parts: [{ text: fullPrompt }] },
-            });
-          }
-        }
-
-        if (response?.candidates?.[0]?.content?.parts) {
-          for (const part of response.candidates[0].content.parts) {
-            if (part.inlineData?.data) {
-              const mime = part.inlineData.mimeType || 'image/jpeg';
-              const rawDataUri = `data:${mime};base64,${part.inlineData.data}`;
-              const optimizedDataUri = await optimizeImageToHalfK(rawDataUri, 768);
-              return res.json({
-                imageUrl: optimizedDataUri,
-                name: hasCustomPrompt ? `Custom: ${cleanPrompt.slice(0, 32)}` : `AI Banner (${style})`,
-                model: modelUsed,
-                isAiGenerated: true,
-              });
-            }
-          }
         }
       } catch (genErr: any) {
         console.warn('AI banner generation error, using prompt-aware fallback:', genErr.message);
@@ -1196,45 +1169,15 @@ app.post('/api/ai/logo', async (req, res) => {
     const aiClient = getAIClient();
     if (aiClient) {
       try {
-        let response: any = null;
-        let modelUsed = 'gemini-3.1-flash-image';
-        try {
-          response = await aiClient.models.generateContent({
-            model: 'gemini-3.1-flash-image',
-            contents: { parts: [{ text: fullLogoPrompt }] },
+        const generated = await generateGeminiImage(aiClient, [{ text: fullLogoPrompt }], '1:1');
+        if (generated) {
+          const optimizedDataUri = await optimizeImageToHalfK(generated.dataUri, 512);
+          return res.json({
+            imageUrl: optimizedDataUri,
+            name: `${cleanCompany} AI Logo`,
+            model: generated.modelUsed,
+            isAiGenerated: true,
           });
-        } catch (nanoErr: any) {
-          console.warn('gemini-3.1-flash-image logo note, trying gemini-2.5-flash-image:', nanoErr?.message);
-          try {
-            modelUsed = 'gemini-2.5-flash-image';
-            response = await aiClient.models.generateContent({
-              model: 'gemini-2.5-flash-image',
-              contents: { parts: [{ text: fullLogoPrompt }] },
-            });
-          } catch (err2: any) {
-            console.warn('gemini-2.5-flash-image logo note, trying gemini-2.0-flash:', err2?.message);
-            modelUsed = 'gemini-2.0-flash';
-            response = await aiClient.models.generateContent({
-              model: 'gemini-2.0-flash',
-              contents: { parts: [{ text: fullLogoPrompt }] },
-            });
-          }
-        }
-
-        if (response?.candidates?.[0]?.content?.parts) {
-          for (const part of response.candidates[0].content.parts) {
-            if (part.inlineData?.data) {
-              const mime = part.inlineData.mimeType || 'image/png';
-              const rawDataUri = `data:${mime};base64,${part.inlineData.data}`;
-              const optimizedDataUri = await optimizeImageToHalfK(rawDataUri, 512);
-              return res.json({
-                imageUrl: optimizedDataUri,
-                name: `${cleanCompany} AI Logo`,
-                model: modelUsed,
-                isAiGenerated: true,
-              });
-            }
-          }
         }
       } catch (genErr: any) {
         console.warn('AI logo generation fallback to SVG emblem:', genErr.message);

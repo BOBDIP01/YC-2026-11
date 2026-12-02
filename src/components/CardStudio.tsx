@@ -221,6 +221,33 @@ export const CardStudio: React.FC<CardStudioProps> = ({
     Array<{ item: StoredPicture; wasActive: boolean }>
   >([]);
   const [enlargedPreviewImage, setEnlargedPreviewImage] = useState<{ url: string; title: string } | null>(null);
+  const lastImageTapRef = useRef<{ key: string; time: number; timer: number | null }>({
+    key: '',
+    time: 0,
+    timer: null,
+  });
+  const handleImageTap = (
+    key: string,
+    onSingleTap: () => void,
+    preview: { url: string; title: string } | null
+  ) => {
+    const now = Date.now();
+    const prev = lastImageTapRef.current;
+    if (prev.timer) {
+      window.clearTimeout(prev.timer);
+      prev.timer = null;
+    }
+    if (preview?.url && prev.key === key && now - prev.time < 340) {
+      lastImageTapRef.current = { key: '', time: 0, timer: null };
+      setEnlargedPreviewImage(preview);
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      lastImageTapRef.current.timer = null;
+      onSingleTap();
+    }, 240);
+    lastImageTapRef.current = { key, time: now, timer };
+  };
   const [activeTab, setActiveTab] = useState<'profile' | 'images' | 'card' | 'fields'>('profile');
   const [desktopSectionFilter, setDesktopSectionFilter] = useState<'all' | 'master' | 'card'>('all');
   const [isMobileEditorOpen, setIsMobileEditorOpen] = useState(false);
@@ -1192,6 +1219,13 @@ export const CardStudio: React.FC<CardStudioProps> = ({
           company: activeCard.name,
         }),
       });
+      if (!res.ok) {
+        const errBody = await res.json().catch(() => ({}));
+        setAvatarCreationStatus(
+          errBody?.error || `AI backdrop server returned HTTP ${res.status}. Check backend URL and GEMINI_API_KEY.`
+        );
+        return;
+      }
       const data = await res.json();
       if (data?.imageUrl) {
         const bannerName = `Custom: ${clean.slice(0, 32)}`;
@@ -1209,6 +1243,9 @@ export const CardStudio: React.FC<CardStudioProps> = ({
       }
     } catch (err) {
       console.warn('Inline banner generation notice:', err);
+      setAvatarCreationStatus(
+        'Cannot reach AI backend server. Start the local server (npm run dev) or configure VITE_PUBLIC_API_BASE_URL.'
+      );
     } finally {
       setIsGeneratingInlineBanner(false);
     }
@@ -3123,22 +3160,24 @@ export const CardStudio: React.FC<CardStudioProps> = ({
 
                       {/* Side-by-Side: Active Portrait (Left) + Uniform Buttons & AI Description (Right) */}
                       <div className="flex flex-col sm:flex-row items-center sm:items-start gap-4">
-                        {/* Left: Active Portrait Only (Click to toggle Saved Images Vault) */}
-                        <div className="shrink-0">
+                        {/* Left: Active Portrait Only (Tap to toggle Saved Vault · Double-tap to enlarge & inspect) */}
+                        <div className="shrink-0 relative">
                           <button
                             type="button"
-                            onClick={() => handleTogglePortraitVault()}
-                            onDoubleClick={(e) => {
-                              e.stopPropagation();
-                              if (currentCardPortrait) {
-                                setEnlargedPreviewImage({
-                                  url: currentCardPortrait,
-                                  title: `${activeCard.name} — Active Portrait`,
-                                });
-                              }
-                            }}
-                            className="group relative h-32 w-32 sm:h-36 sm:w-36 rounded-2xl overflow-hidden border-2 border-indigo-500/70 shadow-lg focus:outline-none focus:ring-2 focus:ring-indigo-400 transition block bg-slate-950"
-                            title="Click to toggle Saved Vault · Double-click to enlarge & inspect"
+                            onClick={() =>
+                              handleImageTap(
+                                'active-portrait',
+                                () => handleTogglePortraitVault(),
+                                currentCardPortrait
+                                  ? {
+                                      url: currentCardPortrait,
+                                      title: `${activeCard.name} — Active Portrait`,
+                                    }
+                                  : null
+                              )
+                            }
+                            className="group relative h-32 w-32 sm:h-36 sm:w-36 rounded-2xl overflow-hidden border-2 border-indigo-500/70 shadow-lg focus:outline-none focus:ring-2 focus:ring-indigo-400 transition block bg-slate-950 touch-manipulation"
+                            title="Tap to toggle Saved Vault · Double-tap to enlarge & inspect"
                           >
                             {currentCardPortrait ? (
                               <img
@@ -3163,6 +3202,23 @@ export const CardStudio: React.FC<CardStudioProps> = ({
                               <span>Saved ({profileAvatarsVault.length}/{tierImageLimit})</span>
                             </span>
                           </button>
+                          {currentCardPortrait && (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setEnlargedPreviewImage({
+                                  url: currentCardPortrait,
+                                  title: `${activeCard.name} — Active Portrait`,
+                                });
+                              }}
+                              className="absolute top-2 right-2 z-10 h-6 w-6 rounded-md bg-black/75 hover:bg-indigo-600 border border-white/20 text-white flex items-center justify-center shadow transition"
+                              title="Enlarge & inspect portrait"
+                              aria-label="Enlarge portrait"
+                            >
+                              <Maximize2 className="h-3 w-3" />
+                            </button>
+                          )}
                           {activeCard.avatarUrl && activeCard.avatarUrl !== profile.avatarUrl && (
                             <div className="mt-2 flex flex-col gap-1 w-32 sm:w-36">
                               <button
@@ -3388,29 +3444,31 @@ export const CardStudio: React.FC<CardStudioProps> = ({
                               return (
                                 <div
                                   key={pic.id}
-                                  onClick={() => {
-                                    onUpdateCard({
-                                      ...activeCard,
-                                      avatarUrl: pic.url,
-                                      previousAvatarUrl: currentCardPortrait,
-                                    });
-                                    onUpdateProfile({
-                                      ...profile,
-                                      avatarUrl: pic.url,
-                                    });
-                                    setAvatarCreationStatus(`Applied "${pic.name}" to ${activeCard.name}.`);
-                                    setTimeout(() => setAvatarCreationStatus(null), 3000);
-                                  }}
-                                  onDoubleClick={(e) => {
-                                    e.stopPropagation();
-                                    setEnlargedPreviewImage({ url: pic.url, title: pic.name });
-                                  }}
-                                  className={`group relative aspect-square rounded-xl overflow-hidden border cursor-pointer transition ${
+                                  onClick={() =>
+                                    handleImageTap(
+                                      `vault-portrait-${pic.id}`,
+                                      () => {
+                                        onUpdateCard({
+                                          ...activeCard,
+                                          avatarUrl: pic.url,
+                                          previousAvatarUrl: currentCardPortrait,
+                                        });
+                                        onUpdateProfile({
+                                          ...profile,
+                                          avatarUrl: pic.url,
+                                        });
+                                        setAvatarCreationStatus(`Applied "${pic.name}" to ${activeCard.name}.`);
+                                        setTimeout(() => setAvatarCreationStatus(null), 3000);
+                                      },
+                                      { url: pic.url, title: pic.name }
+                                    )
+                                  }
+                                  className={`group relative aspect-square rounded-xl overflow-hidden border cursor-pointer transition touch-manipulation ${
                                     isCurrentCardPic
                                       ? 'border-purple-400 ring-2 ring-purple-500/40 shadow-md'
                                       : 'border-slate-800 hover:border-slate-600'
                                   }`}
-                                  title={`Click to set for "${activeCard.name}" · Double-click to enlarge`}
+                                  title={`Tap to set for "${activeCard.name}" · Double-tap to enlarge`}
                                 >
                                   <img
                                     src={pic.url}
@@ -3641,22 +3699,24 @@ export const CardStudio: React.FC<CardStudioProps> = ({
 
                       {/* Side-by-Side: Active Background (Left) + Uniform Buttons & AI Description (Right) */}
                       <div className="flex flex-col sm:flex-row items-center sm:items-start gap-4">
-                        {/* Left: Active Background Only (Click to toggle Saved Backgrounds Vault) */}
-                        <div className="shrink-0">
+                        {/* Left: Active Background Only (Tap to toggle Saved Vault · Double-tap to enlarge & inspect) */}
+                        <div className="shrink-0 relative">
                           <button
                             type="button"
-                            onClick={() => handleToggleBackgroundVault()}
-                            onDoubleClick={(e) => {
-                              e.stopPropagation();
-                              if (activeCard.coverBannerUrl) {
-                                setEnlargedPreviewImage({
-                                  url: activeCard.coverBannerUrl,
-                                  title: `${activeCard.name} — Active Cover Background`,
-                                });
-                              }
-                            }}
-                            className="group relative h-32 w-44 sm:h-36 sm:w-48 rounded-2xl overflow-hidden border-2 border-cyan-500/70 bg-slate-900 shadow-lg focus:outline-none focus:ring-2 focus:ring-cyan-400 transition block"
-                            title="Click to toggle Saved Vault · Double-click to enlarge & inspect"
+                            onClick={() =>
+                              handleImageTap(
+                                'active-banner',
+                                () => handleToggleBackgroundVault(),
+                                activeCard.coverBannerUrl
+                                  ? {
+                                      url: activeCard.coverBannerUrl,
+                                      title: `${activeCard.name} — Active Cover Background`,
+                                    }
+                                  : null
+                              )
+                            }
+                            className="group relative h-32 w-44 sm:h-36 sm:w-48 rounded-2xl overflow-hidden border-2 border-cyan-500/70 bg-slate-900 shadow-lg focus:outline-none focus:ring-2 focus:ring-cyan-400 transition block touch-manipulation"
+                            title="Tap to toggle Saved Vault · Double-tap to enlarge & inspect"
                           >
                             {activeCard.coverBannerUrl ? (
                               <img
@@ -3682,6 +3742,23 @@ export const CardStudio: React.FC<CardStudioProps> = ({
                               <span>Saved ({hubBanners.length}/{tierImageLimit})</span>
                             </span>
                           </button>
+                          {activeCard.coverBannerUrl && (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setEnlargedPreviewImage({
+                                  url: activeCard.coverBannerUrl!,
+                                  title: `${activeCard.name} — Active Cover Background`,
+                                });
+                              }}
+                              className="absolute top-2 right-2 z-10 h-6 w-6 rounded-md bg-black/75 hover:bg-cyan-600 border border-white/20 text-white flex items-center justify-center shadow transition"
+                              title="Enlarge & inspect cover background"
+                              aria-label="Enlarge cover background"
+                            >
+                              <Maximize2 className="h-3 w-3" />
+                            </button>
+                          )}
                         </div>
 
                         {/* Right: Uniform Buttons Row + AI Description & Instructions Box */}
@@ -3874,24 +3951,26 @@ export const CardStudio: React.FC<CardStudioProps> = ({
                                 return (
                                   <div
                                     key={banner.id}
-                                    onClick={() => {
-                                      onUpdateCard({
-                                        ...activeCard,
-                                        coverBannerUrl: banner.url,
-                                        backdropMode: 'standard',
-                                        backdropSource: 'banner',
-                                      });
-                                    }}
-                                    onDoubleClick={(e) => {
-                                      e.stopPropagation();
-                                      setEnlargedPreviewImage({ url: banner.url, title: banner.name });
-                                    }}
-                                    className={`group relative h-20 rounded-xl overflow-hidden border p-2 transition cursor-pointer ${
+                                    onClick={() =>
+                                      handleImageTap(
+                                        `vault-banner-${banner.id}`,
+                                        () => {
+                                          onUpdateCard({
+                                            ...activeCard,
+                                            coverBannerUrl: banner.url,
+                                            backdropMode: 'standard',
+                                            backdropSource: 'banner',
+                                          });
+                                        },
+                                        { url: banner.url, title: banner.name }
+                                      )
+                                    }
+                                    className={`group relative h-20 rounded-xl overflow-hidden border p-2 transition cursor-pointer touch-manipulation ${
                                       isCurrent
                                         ? 'border-cyan-400 ring-2 ring-cyan-400/30 shadow-md'
                                         : 'border-slate-800 hover:border-slate-700'
                                     }`}
-                                    title={`Click to apply "${banner.name}" · Double-click to enlarge`}
+                                    title={`Tap to apply "${banner.name}" · Double-tap to enlarge`}
                                   >
                                     <img
                                       src={banner.url}
@@ -3980,29 +4059,31 @@ export const CardStudio: React.FC<CardStudioProps> = ({
                             <button
                               key={banner.id}
                               type="button"
-                              onClick={() => {
-                                if (isSelected && inlineBannerPrompt === bannerPromptText) {
-                                  setInlineBannerPrompt('');
-                                } else {
-                                  setInlineBannerPrompt(bannerPromptText);
-                                  onUpdateCard({
-                                    ...activeCard,
-                                    coverBannerUrl: banner.url,
-                                    backdropMode: 'standard',
-                                    backdropSource: 'banner',
-                                  });
-                                }
-                              }}
-                              onDoubleClick={(e) => {
-                                e.stopPropagation();
-                                setEnlargedPreviewImage({ url: banner.url, title: banner.name });
-                              }}
-                              className={`group relative h-20 rounded-xl overflow-hidden border text-left p-2 transition ${
+                              onClick={() =>
+                                handleImageTap(
+                                  `preset-banner-${banner.id}`,
+                                  () => {
+                                    if (isSelected && inlineBannerPrompt === bannerPromptText) {
+                                      setInlineBannerPrompt('');
+                                    } else {
+                                      setInlineBannerPrompt(bannerPromptText);
+                                      onUpdateCard({
+                                        ...activeCard,
+                                        coverBannerUrl: banner.url,
+                                        backdropMode: 'standard',
+                                        backdropSource: 'banner',
+                                      });
+                                    }
+                                  },
+                                  { url: banner.url, title: banner.name }
+                                )
+                              }
+                              className={`group relative h-20 rounded-xl overflow-hidden border text-left p-2 transition touch-manipulation ${
                                 isSelected
                                   ? 'border-cyan-400 ring-2 ring-cyan-400/40 shadow-md'
                                   : 'border-slate-800 hover:border-slate-600'
                               }`}
-                              title={`${banner.name} (${banner.subtitle}) · Click to apply, double-click to enlarge`}
+                              title={`${banner.name} (${banner.subtitle}) · Tap to apply, double-tap to enlarge`}
                             >
                               <img
                                 src={banner.url}
@@ -5761,10 +5842,10 @@ export const CardStudio: React.FC<CardStudioProps> = ({
         onSaveToImageHub={handleSaveBannerToImageHub}
       />
 
-      {/* Double-Click Enlarged Image Inspector Modal */}
+      {/* Double-Click / Double-Tap Enlarged Image Inspector Modal */}
       {enlargedPreviewImage && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md animate-in fade-in duration-150"
+          className="fixed inset-0 z-[120] flex items-center justify-center p-4 bg-black/90 backdrop-blur-md animate-in fade-in duration-150"
           onClick={() => setEnlargedPreviewImage(null)}
         >
           <div

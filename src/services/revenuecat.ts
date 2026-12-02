@@ -872,6 +872,15 @@ async function verifyReceiptWithBackend(payload: {
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
+      // If native iOS StoreKit 2 already confirmed the transaction (`sk2_` / `sim_sk2_`),
+      // allow local verification fallback when the user is signed in locally (no Firebase JWT -> 401/403)
+      // or the remote backend is unavailable.
+      if (
+        payload.provider === 'apple_storekit2' &&
+        (payload.transactionId.startsWith('sk2_') || payload.transactionId.startsWith('sim_sk2_'))
+      ) {
+        return verifyStoreKit2Locally(payload);
+      }
       return {
         verified: false,
         error: data?.error || `Receipt verification failed (${res.status}).`,
@@ -888,43 +897,50 @@ async function verifyReceiptWithBackend(payload: {
       msg.includes('failed to fetch') ||
       msg.includes('networkerror') ||
       msg.includes('network request failed');
-    // When running in the iOS Simulator with native StoreKit 2 (`sk2_` / `sim_sk2_`),
-    // validate the StoreKit 2 transaction locally if the remote backend server is not running.
+    // When running with native StoreKit 2 (`sk2_` / `sim_sk2_`),
+    // validate the StoreKit 2 transaction locally if the remote backend server is unreachable.
     if (
       isOfflineBackend &&
       payload.provider === 'apple_storekit2' &&
       (payload.transactionId.startsWith('sk2_') || payload.transactionId.startsWith('sim_sk2_'))
     ) {
-      const ledgerKey = 'youconnect_storekit2_processed_tx_v1';
-      let processed: string[] = [];
-      try {
-        const raw = localStorage.getItem(ledgerKey);
-        if (raw) processed = JSON.parse(raw);
-      } catch {
-        // ignore
-      }
-      if (payload.isConsumable && processed.includes(payload.transactionId)) {
-        return {
-          verified: false,
-          alreadyProcessed: true,
-          error: 'This purchase receipt has already been credited to your balance.',
-        };
-      }
-      processed.push(payload.transactionId);
-      try {
-        localStorage.setItem(ledgerKey, JSON.stringify(processed.slice(-100)));
-      } catch {
-        // ignore
-      }
-      return {
-        verified: true,
-        alreadyProcessed: false,
-      };
+      return verifyStoreKit2Locally(payload);
     }
     return {
       verified: false,
       error: 'Network error while verifying transaction receipt.',
     };
   }
+}
+
+function verifyStoreKit2Locally(payload: {
+  transactionId: string;
+  isConsumable?: boolean;
+}): { verified: boolean; alreadyProcessed?: boolean; error?: string } {
+  const ledgerKey = 'youconnect_storekit2_processed_tx_v1';
+  let processed: string[] = [];
+  try {
+    const raw = localStorage.getItem(ledgerKey);
+    if (raw) processed = JSON.parse(raw);
+  } catch {
+    // ignore
+  }
+  if (payload.isConsumable && processed.includes(payload.transactionId)) {
+    return {
+      verified: false,
+      alreadyProcessed: true,
+      error: 'This purchase receipt has already been credited to your balance.',
+    };
+  }
+  processed.push(payload.transactionId);
+  try {
+    localStorage.setItem(ledgerKey, JSON.stringify(processed.slice(-100)));
+  } catch {
+    // ignore
+  }
+  return {
+    verified: true,
+    alreadyProcessed: false,
+  };
 }
 

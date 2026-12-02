@@ -2,6 +2,7 @@ export interface CapacitorConfig {
   appId: string;
   appName: string;
   webDir: string;
+  zoomEnabled?: boolean;
   server?: Record<string, any>;
   plugins?: Record<string, any>;
   ios?: Record<string, any>;
@@ -12,6 +13,7 @@ const config: CapacitorConfig = {
   appId: 'com.youconnect.app',
   appName: 'YouConnect',
   webDir: 'dist',
+  zoomEnabled: true,
   server: {
     androidScheme: 'https',
     iosScheme: 'capacitor',
@@ -32,7 +34,9 @@ const config: CapacitorConfig = {
     },
   },
   ios: {
-    contentInset: 'automatic',
+    zoomEnabled: true,
+    contentInset: 'never',
+    backgroundColor: '#090D16',
     initialFocus: false,
     preferredContentMode: 'mobile',
     webContentsDebuggingEnabled: true,
@@ -56,6 +60,7 @@ const config: CapacitorConfig = {
     },
   },
   android: {
+    zoomEnabled: true,
     allowMixedContent: false,
     captureInput: true,
     buildOptions: {

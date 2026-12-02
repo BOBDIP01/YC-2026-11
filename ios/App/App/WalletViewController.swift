@@ -9,6 +9,15 @@ class WalletViewController: CAPBridgeViewController, PKAddPassesViewControllerDe
 
     override open func capacitorDidLoad() {
         super.capacitorDidLoad()
+        let appBg = UIColor(red: 9.0 / 255.0, green: 13.0 / 255.0, blue: 22.0 / 255.0, alpha: 1.0)
+        view.backgroundColor = appBg
+        webView?.isOpaque = false
+        webView?.backgroundColor = appBg
+        webView?.scrollView.backgroundColor = appBg
+        webView?.scrollView.contentInsetAdjustmentBehavior = .never
+        webView?.scrollView.minimumZoomScale = 1.0
+        webView?.scrollView.maximumZoomScale = 3.0
+        webView?.scrollView.pinchGestureRecognizer?.isEnabled = true
         if #available(iOS 16.4, *) {
             webView?.isInspectable = true
         }
